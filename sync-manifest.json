@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "reports-workspace-v3",
+  "revision": "settings-detection-rules-v4",
   "files": {
     "README.md": "845faeb1b45b97bf38fbf80681dfe8d331384ac1",
     "eslint.config.js": "4fa125da29e01fa85529cfa06a83a7c0ce240d55",
@@ -22,7 +22,7 @@
     "src/assets/vite.svg": "5101b674df391399da71c767aa5c976426c9dc7a",
     "src/auth.js": "53e961f66b7427791e3bab1b5641d2d6c74f4705",
     "src/components/DatabaseTableView.jsx": "52d5ddf68ac45007d3a97ed6379d3cef86679efc",
-    "src/components/Navbar.jsx": "cb4b562401714dbd452dfb09a967d0b1921f9492",
+    "src/components/Navbar.jsx": "9f46d9a9cad876adeb2731b674d791d32a52b4f3",
     "src/components/Sidebar.jsx": "be9a55e2c2d8c423fae41e5b9059dbda0c706635",
     "src/components/StatCard.jsx": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
     "src/data/mockData.js": "8284a7af08ffd26220141f32b2ea76927a1cebae",
@@ -40,13 +40,13 @@
     "src/homepage/sections/TechSection.tsx": "bf6841499ce54fe5bf13fb813bba0bcce307398f",
     "src/index.css": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
     "src/main.jsx": "d5419469c081118790a6b08fa2229fa6097caf54",
-    "src/pages/Actions.jsx": "de20936b3806e2853a3dc9fa119b8cff3b5b8b7c",
+    "src/pages/Actions.jsx": "6503aa85cd6a5e773dc4560eeab506b318b83068",
     "src/pages/Alerts.jsx": "4b149a4ed8c059ed30ef1200d378680781334a90",
-    "src/pages/Dashboard.jsx": "79772bc872d96a3930a6af1baec8f492793f8312",
+    "src/pages/Dashboard.jsx": "119e41184494123cde6221e30e40b55d801ba361",
     "src/pages/Login.jsx": "eafea849280a22eaafe72fda3bfc7db4b7fce91e",
     "src/pages/Logs.jsx": "0fd18cd8729af99b7cb800c6e3859873cb4fa90f",
     "src/pages/Reports.jsx": "3d595fdff4ceb50c30320f75953a549f95f0f0c7",
-    "src/pages/Settings.jsx": "86f3496de5a07887448b99b437e83d72a483abdd",
+    "src/pages/Settings.jsx": "78af90e4121dc610d66bfaa2466e72f404bca9c3",
     "src/pages/SocWorkspace.jsx": "63bdc34c819d6641fdda4160ec096752fac744f4",
     "src/pages/ThreatIntel.jsx": "8430ce43ccc452b0d15fd88a46fb7bc18d77615f",
     "src/pages/UnifiedWorkspaces.css": "4a10e30cd2f45044727f5c9190c01fd1ee695a74",
@@ -60,7 +60,9 @@
     "src/soc-theme.css": "e0cfaaab624b9ea03cf1393be436f5241d536603",
     "src/useAuth.jsx": "334bb8e550994e297fc7d4b8c0dac067b5efe73c",
     "tailwind.config.cjs": "17defe58516559a783cef5f9dcba068d76bfbc09",
-    "vite.config.js": "e521eeb40fbcb6398047dcaca8b1fa67bcb39f88"
+    "vite.config.js": "e521eeb40fbcb6398047dcaca8b1fa67bcb39f88",
+    "src/services/preferences.js": "58090a750d66ad7b3e8693d393c207561dbd673a",
+    "src/services/detectionRules.js": "3af3b2509bfb7aaf702069119e5c05cb331c5ef2"
   },
   "baseline": {
     "README.md": "a36934d874c7fbc51aecd1c66dffc106f60693a9",

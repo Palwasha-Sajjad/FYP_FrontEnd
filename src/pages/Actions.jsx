@@ -1,3 +1,4 @@
+import {useRefreshPreference,formatWorkspaceDate} from "../services/preferences";
 import {useState,useEffect,useMemo} from "react";
 import {useNavigate,useLocation} from "react-router-dom";
 import {Shield,ShieldOff,Lock,Unlock,Terminal,Globe,Wifi,WifiOff,Search,Activity,Clock,CheckCircle,XCircle,AlertCircle,RotateCcw,RefreshCw,ChevronRight,X,Download,Ban} from "lucide-react";
@@ -24,7 +25,7 @@ const tabs=["Action Catalog","Approvals & Recommendations","Active Responses","E
 const tones={Pending:"#ffaa44",Recommended:"#a78bfa",Queued:"#60a5fa",Executing:"#22d3ee",Succeeded:"#34d399",Failed:"#ff6666",Unknown:"#94a3b8",Rejected:"#fb7185",Cancelled:"#94a3b8",Reversed:"#a78bfa"};
 const blank={responses:[],devices:[],alerts:[],incidents:[]};
 const fmt=v=>v==null||v===""?"—":String(v);
-const date=v=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString():"—";
+const date=v=>Number.isFinite(Date.parse(v))?formatWorkspaceDate(v):"—";
 const read=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(prefix+k));return Array.isArray(v)?v:f}catch{return f}};
 const write=(k,v)=>localStorage.setItem(prefix+k,JSON.stringify(v));
 const status=v=>Object.keys(tones).find(k=>k.toLowerCase()===String(v).toLowerCase())||({running:"Executing",pending_approval:"Pending"})[String(v).toLowerCase()]||"Unknown";
@@ -36,7 +37,7 @@ export default function Actions(){
  const canEdit=DEMO_MODE&&["admin","analyst"].includes(currentUser?.role),canApprove=DEMO_MODE&&currentUser?.role==="admin";
  const refresh=()=>setRev(x=>x+1);
  useEffect(()=>{let active=true;setLoading(true);setError("");loadDashboard().then(v=>{if(active)setData(v)}).catch(e=>{if(active){setError(e.message);setData(blank)}}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[rev]);
- useEffect(()=>{const id=setInterval(refresh,30000);return()=>clearInterval(id)},[]);
+ useRefreshPreference(refresh);
  useEffect(()=>{const p=new URLSearchParams(location.search);if(p.get("id"))setSelected(p.get("id"));if(p.get("q")){setQ(p.get("q"));setTab("Execution History")}},[location.search]);
  useEffect(()=>{const handler=e=>{if(e.key==="Escape"){if(modal)setModal(null);else setSelected(null)}};document.addEventListener("keydown",handler);return()=>document.removeEventListener("keydown",handler)},[modal]);
  const records=useMemo(()=>data.responses.map(norm),[data]);

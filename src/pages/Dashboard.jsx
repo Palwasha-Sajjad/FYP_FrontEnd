@@ -1,3 +1,4 @@
+import {useRefreshPreference,formatWorkspaceDate} from "../services/preferences";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { loadDashboard, aggregateDashboard } from "../services/dashboardService";
@@ -43,7 +44,7 @@ export default function Dashboard() {
   const [severityTooltip,setSeverityTooltip]=useState({visible:false});
   const refresh=()=>setRevision(v=>v+1);
   useEffect(()=>{let alive=true;setLoading(true);setError("");loadDashboard().then(v=>{if(alive){setData(v);setLastThreatSync(new Date())}}).catch(e=>{if(alive){setData(null);setError(e.message)}}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[revision]);
-  useEffect(()=>{const id=setInterval(refresh,30000);return()=>clearInterval(id)},[]);
+  useRefreshPreference(refresh);
   useEffect(()=>{setDonutTooltip(null);setSeverityTooltip({visible:false})},[selectedTimeRange,revision]);
   const empty={events:[],alerts:[],incidents:[],devices:[],indicators:[],responses:[],anomalies:[]};
   const summary=useMemo(()=>aggregateDashboard(data||empty,selectedTimeRange,lastThreatSync?.getTime()||Date.now()),[data,selectedTimeRange,lastThreatSync]);
@@ -657,7 +658,7 @@ export default function Dashboard() {
                       </td>
                       <td>{alert.title || "Alert"}</td><td>{alert.device||alert.hostname||"—"}</td>
                       <td><code>{alert.source_ip || "--"}</code></td>
-                      <td>{alert.detected_at ? new Date(alert.detected_at).toLocaleString() : "--"}</td>
+                      <td>{alert.detected_at ? formatWorkspaceDate(alert.detected_at) : "--"}</td>
                       <td>
                         <span className="status-badge" style={getStatusBadge(alert.status)}>{alert.status || "open"}</span>
                       </td>
@@ -799,7 +800,7 @@ export default function Dashboard() {
                         </div>
                         <div className="attacker-meta" style={{ flexDirection: "column", gap: "3px" }}>
                           <span className="attacker-type">{attacker.country || "Unknown"}</span>
-                          <span className="attacker-lastseen">Last seen: {attacker.last?new Date(attacker.last).toLocaleString():"—"}</span>
+                          <span className="attacker-lastseen">Last seen: {attacker.last?formatWorkspaceDate(attacker.last):"—"}</span>
                         </div>
                       </div>
                     </div>
@@ -816,7 +817,7 @@ export default function Dashboard() {
 
         {/* Footer */}
         <div className="dashboard-footer">
-          <p>Last updated: {lastThreatSync?.toLocaleString()||"—"} | SOC v2.0</p>
+          <p>Last updated: {lastThreatSync?formatWorkspaceDate(lastThreatSync):"—"} | SOC v2.0</p>
         </div>
       </div>
 

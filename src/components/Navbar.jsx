@@ -1,3 +1,5 @@
+import {usePreferences} from "../services/preferences";
+import {loadDashboard} from "../services/dashboardService";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import useAuth from "../useAuth";
@@ -6,32 +8,7 @@ import { Search, Sun, Moon, X } from "lucide-react";
 import api from "../services/api";
 import {useSocTheme} from "../SocTheme";
 
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: 1,
-    title: "Critical Alert",
-    message: "Suspicious activity detected from 185.142.53.12",
-    createdAt: Date.now() - 2 * 60 * 1000,
-    type: "critical",
-    read: false,
-  },
-  {
-    id: 2,
-    title: "System Update",
-    message: "Threat intelligence feed updated",
-    createdAt: Date.now() - 60 * 60 * 1000,
-    type: "info",
-    read: false,
-  },
-  {
-    id: 3,
-    title: "Report Ready",
-    message: "Weekly security summary available",
-    createdAt: Date.now() - 3 * 60 * 60 * 1000,
-    type: "success",
-    read: true,
-  },
-];
+const INITIAL_NOTIFICATIONS = [];
 
 const formatRelativeTime = (timestamp) => {
   const diffMs = Math.max(Date.now() - timestamp, 1000);
@@ -51,6 +28,8 @@ export default function Navbar() {
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const [now, setNow] = useState(new Date());
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const prefs=usePreferences();
+  useEffect(()=>{let live=true;const load=async()=>{try{const d=await loadDashboard();if(!live)return;const list=[];const add=(id,title,message,time,type)=>list.push({id,title,message,createdAt:Date.parse(time)||Date.now(),type,read:false});if(prefs.notifications.alerts)d.alerts.filter(x=>['high','critical'].includes(String(x.severity).toLowerCase())).slice(0,5).forEach(x=>add('alert-'+x.id,x.title,x.device,x.time,'critical'));if(prefs.notifications.approvals)d.responses.filter(x=>String(x.status).toLowerCase()==='pending').slice(0,5).forEach(x=>add('pending-'+x.id,'Response approval',x.action+' · '+x.device,x.time,'info'));if(prefs.notifications.results)d.responses.filter(x=>['succeeded','failed','unknown'].includes(String(x.status).toLowerCase())).slice(0,5).forEach(x=>add('result-'+x.id+'-'+x.status,'Response '+x.status,x.action+' · '+x.device,x.time,'info'));if(prefs.notifications.endpoints)d.devices.filter(x=>String(x.status).toLowerCase()==='offline').slice(0,5).forEach(x=>add('offline-'+x.id,'Endpoint offline',x.name,x.last,'info'));setNotifications(old=>list.sort((a,b)=>b.createdAt-a.createdAt).map(x=>({...x,read:old.find(y=>y.id===x.id)?.read||false})));}catch{if(live)setNotifications([])}};load();const timer=prefs.autoRefresh?setInterval(load,prefs.interval*1000):null;return()=>{live=false;if(timer)clearInterval(timer)}},[prefs]);
   const {theme,toggleTheme}=useSocTheme();
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -123,6 +102,7 @@ export default function Navbar() {
   );
 
   const formattedDate = new Intl.DateTimeFormat("en-US", {
+    timeZone: prefs.timezone,
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -130,6 +110,7 @@ export default function Navbar() {
   }).format(now);
 
   const formattedTime = new Intl.DateTimeFormat("en-US", {
+    timeZone: prefs.timezone,
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -233,6 +214,7 @@ export default function Navbar() {
                   </button>
                 </div>
                 <div className="notification-list">
+                  {!notifications.length&&<p className="notification-item">No available notifications.</p>}
                   {notifications.map((notif) => (
                     <button
                       key={notif.id}
