@@ -204,7 +204,7 @@ export default function Dashboard() {
           <div className="chart-card">
             <div className="chart-header">
               <h3>THREAT ACTIVITY</h3>
-              <span className="chart-badge">{data?.preview?"LOCAL":data?"UPDATED":"UNAVAILABLE"}</span>
+              <span className="chart-badge pulse" title={data?.preview?"Live refresh of local workspace records; backend not connected":data?"Live data refresh":"Data unavailable"}>{data?"LIVE":"UNAVAILABLE"}</span>
             </div>
             <div style={{ height: "200px", width: "100%", marginLeft: "-12px" }}>
               <ResponsiveContainer width="100%" height="100%">
@@ -335,50 +335,6 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* ROW 7: Recent Alerts Table */}
-        <div className="table-card">
-          <div className="table-header">
-            <h3>RECENT ALERTS</h3>
-            <button className="view-all-btn" onClick={()=>go("/alerts")}>View All →</button>
-          </div>
-          <div className="table-wrapper">
-            <table className="alerts-table">
-              <thead>
-                <tr>
-                  <th>Severity</th><th>Type</th><th>Endpoint</th><th>Source</th><th>Time</th><th>Status</th><th>Risk</th><th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentAlerts.map((alert) => {
-                  const riskScore = alert.risk_score==null?null:Math.max(0,Math.min(100,Number(alert.risk_score)));
-                  return (
-                    <tr key={alert.alert_id}>
-                      <td>
-                        <span className="severity-badge" style={{ background: getSeverityColor(alert.severity || "medium") + "20", color: getSeverityColor(alert.severity || "medium") }}>
-                          {alert.severity || "unknown"}
-                        </span>
-                      </td>
-                      <td>{alert.title || "Alert"}</td><td>{alert.device||alert.hostname||"—"}</td>
-                      <td><code>{alert.source_ip || "--"}</code></td>
-                      <td>{alert.detected_at ? new Date(alert.detected_at).toLocaleString() : "--"}</td>
-                      <td>
-                        <span className="status-badge" style={getStatusBadge(alert.status)}>{alert.status || "open"}</span>
-                      </td>
-                      <td>
-                        <div className="risk-score">
-                          <div className="risk-bar" style={{ width: `${riskScore??0}%`, background: riskScore > 80 ? "#FF3B3B" : riskScore > 60 ? "#FF9800" : "#00E676" }}></div>
-                          <span>{riskScore??"—"}</span>
-                        </div>
-                      </td>
-                      <td><button className="action-btn" onClick={()=>go("/alerts",{id:alert.alert_id,q:alert.title})}>View</button></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
         {/* ROW 3: Threat Distribution + Incident Severity + Remediation Trend */}
         <div className="three-col-grid">
 
@@ -398,8 +354,8 @@ export default function Dashboard() {
                   const circumference = 2 * Math.PI * radius;
                   let cumulativeOffset = 0;
                   return (
-                    <div style={{ position: "relative", width: size, height: size }}>
-                      <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+                    <div style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", maxWidth: size }}>
+                      <svg width="100%" height="100%" viewBox={`0 0 ${size} ${size}`} style={{ transform: "rotate(-90deg)", overflow:"visible" }}>
                         <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#1e1e2e" strokeWidth={strokeWidth} />
                         {threatTypes.map((item, idx) => {
                           const dash = total ? (item.count / total) * circumference : 0;
@@ -467,7 +423,7 @@ export default function Dashboard() {
                   <div key={idx} className="legend-item-right">
                     <span style={{ display: "inline-block", width: "18px", height: "3px", borderRadius: "2px", background: donutColors[idx % donutColors.length], flexShrink: 0 }} />
                     <div className="legend-text">
-                      <span className="legend-type">{item.type}</span>
+                      <span className="legend-type" title={item.type}>{item.type}</span>
                       <div className="legend-stats">
                         <span className="legend-count">{item.count.toLocaleString()}</span>
                         <span className="legend-pct">({item.percentage}%)</span>
@@ -502,8 +458,8 @@ export default function Dashboard() {
                   const circumference = 2 * Math.PI * radius;
                   let cumulativeOffset = 0;
                   return (
-                    <div style={{ position: "relative", width: size, height: size }}>
-                      <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+                    <div style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", maxWidth: size }}>
+                      <svg width="100%" height="100%" viewBox={`0 0 ${size} ${size}`} style={{ transform: "rotate(-90deg)", overflow:"visible" }}>
                         <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#1e1e2e" strokeWidth={strokeWidth} />
                         {severityDonutData.map((item, idx) => {
                           const dash = total ? (item.count / total) * circumference : 0;
@@ -661,6 +617,50 @@ export default function Dashboard() {
                 </span>
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* ROW 7: Recent Alerts Table */}
+        <div className="table-card">
+          <div className="table-header">
+            <h3>RECENT ALERTS</h3>
+            <button className="view-all-btn" onClick={()=>go("/alerts")}>View All →</button>
+          </div>
+          <div className="table-wrapper">
+            <table className="alerts-table">
+              <thead>
+                <tr>
+                  <th>Severity</th><th>Type</th><th>Endpoint</th><th>Source</th><th>Time</th><th>Status</th><th>Risk</th><th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentAlerts.map((alert) => {
+                  const riskScore = alert.risk_score==null?null:Math.max(0,Math.min(100,Number(alert.risk_score)));
+                  return (
+                    <tr key={alert.alert_id}>
+                      <td>
+                        <span className="severity-badge" style={{ background: getSeverityColor(alert.severity || "medium") + "20", color: getSeverityColor(alert.severity || "medium") }}>
+                          {alert.severity || "unknown"}
+                        </span>
+                      </td>
+                      <td>{alert.title || "Alert"}</td><td>{alert.device||alert.hostname||"—"}</td>
+                      <td><code>{alert.source_ip || "--"}</code></td>
+                      <td>{alert.detected_at ? new Date(alert.detected_at).toLocaleString() : "--"}</td>
+                      <td>
+                        <span className="status-badge" style={getStatusBadge(alert.status)}>{alert.status || "open"}</span>
+                      </td>
+                      <td>
+                        <div className="risk-score">
+                          <div className="risk-bar" style={{ width: `${riskScore??0}%`, background: riskScore > 80 ? "#FF3B3B" : riskScore > 60 ? "#FF9800" : "#00E676" }}></div>
+                          <span>{riskScore??"—"}</span>
+                        </div>
+                      </td>
+                      <td><button className="action-btn" onClick={()=>go("/alerts",{id:alert.alert_id,q:alert.title})}>View</button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -1065,8 +1065,20 @@ export default function Dashboard() {
   .dashboard-main [role="button"]:focus-visible {outline:2px solid #00d1ff;outline-offset:3px;}
   .dashboard-main .dashboard-pair > * {min-width:0;}
   @media (max-width: 900px) {.dashboard-main .dashboard-pair {grid-template-columns:1fr!important;}}
+  /* Preserve original compact chart row: donut and legend stay side by side. */
+  .dashboard-main .three-col-grid {grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;}
+  .dashboard-main .three-col-grid > * {min-width:0;}
+  .dashboard-main .three-col-grid :is(.thin-donut-layout,.severity-donut-layout) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:12px;align-items:center;min-height:180px;flex-wrap:nowrap;}
+  .dashboard-main .three-col-grid :is(.thin-donut-container,.severity-donut-container) {width:100%;min-width:0;max-width:180px;margin:auto;}
+  .dashboard-main .three-col-grid :is(.donut-legend-right,.severity-donut-legend-right) {min-width:0;gap:10px;}
+  .dashboard-main .three-col-grid .legend-item-right {min-width:0;gap:8px;}
+  .dashboard-main .three-col-grid .legend-text {min-width:0;}
+  .dashboard-main .three-col-grid .legend-type {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}
+  .dashboard-main .three-col-grid .chart-header {gap:8px;}
+  .dashboard-main .three-col-grid .remediation-legend {gap:8px;flex-shrink:0;}
+  .dashboard-main .three-col-grid .remediation-summary {gap:8px;justify-content:space-between;flex-wrap:wrap;}
   @media (max-width: 1200px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } .three-col-grid { grid-template-columns: 1fr; } }
-  @media (max-width: 900px) { .two-col-grid, .bottom-row { grid-template-columns: 1fr; } .dashboard-main { padding: 16px; } }
+  @media (max-width: 900px) { .dashboard-main .three-col-grid {grid-template-columns:1fr;} .two-col-grid, .bottom-row { grid-template-columns: 1fr; } .dashboard-main { padding: 16px; } }
   @media (max-width: 600px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } .dashboard-header { flex-direction: column; align-items: flex-start; } }
 `}</style>
     </div>
