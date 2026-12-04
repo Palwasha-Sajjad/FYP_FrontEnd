@@ -233,3 +233,20 @@
 @media(max-width:1100px){.unified-soc .g4,.unified-soc .g6{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:720px){.app-layout .unified-soc{padding:12px 8px;}.unified-soc .g2,.unified-soc .g3,.unified-soc .split,.unified-soc .kanban{grid-template-columns:minmax(0,1fr);}.unified-soc .g4,.unified-soc .g6{grid-template-columns:repeat(2,minmax(0,1fr));}.unified-soc .metric{gap:8px;}.unified-soc .metric .iconwrap{width:32px;height:32px;}}
 @media print{body:has(.unified-soc .report-print) *{visibility:hidden!important;}body:has(.unified-soc .report-print) .unified-soc .report-print,body:has(.unified-soc .report-print) .unified-soc .report-print *{visibility:visible!important;}body:has(.unified-soc .report-print) .unified-soc .report-print{position:absolute;left:0;top:0;width:100%;color:#111;background:white;}.unified-soc .report-print .toolbar,.unified-soc .report-print .pager{display:none;}}
+
+/* Compact interactive analytics charts, shared by existing workspace cards. */
+.unified-soc .line-plot{position:relative;min-width:0;}
+.unified-soc .interactive-line svg{width:100%;height:220px;display:block;overflow:visible;}
+.unified-soc .compact-line svg{height:190px;}
+.unified-soc .analytics-tooltip{position:absolute;z-index:5;pointer-events:none;background:var(--solid);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:9px 12px;font-size:11px;box-shadow:0 5px 16px #0004;white-space:nowrap;display:flex;flex-direction:column;gap:4px;}
+.unified-soc .donut-plot{position:relative;flex:0 0 150px;width:150px;max-width:48%;}
+.unified-soc .donutwrap .donut-plot svg{width:100%;height:auto;display:block;}
+.unified-soc .compact-donut{min-height:180px;gap:20px;align-items:center;}
+.unified-soc .compact-donut .donut-plot{flex-basis:150px;width:150px;}
+.unified-soc .donut-tooltip{top:50%;left:50%;transform:translate(-50%,-50%);}
+.unified-soc .example-matrix{display:grid;grid-template-columns:minmax(85px,.75fr) repeat(2,minmax(0,1fr));gap:8px;margin:14px 0;align-items:stretch;}
+.unified-soc .matrix-axis{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;color:var(--muted);}
+.unified-soc .matrix-cell{border:1px solid;border-radius:8px;min-height:64px;padding:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+.unified-soc .matrix-cell strong{font-size:23px;line-height:1.2;}
+.unified-soc .matrix-cell span{font-size:10px;}
+@media(max-width:720px){.unified-soc .compact-line svg{height:170px;}.unified-soc .compact-donut .donut-plot{max-width:100%;flex-basis:auto;width:145px;}}

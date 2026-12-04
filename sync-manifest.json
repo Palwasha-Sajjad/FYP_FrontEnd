@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "users-settings-v5",
+  "revision": "analytics-hover-v6",
   "files": {
     "README.md": "845faeb1b45b97bf38fbf80681dfe8d331384ac1",
     "eslint.config.js": "4fa125da29e01fa85529cfa06a83a7c0ce240d55",
@@ -47,9 +47,9 @@
     "src/pages/Logs.jsx": "0fd18cd8729af99b7cb800c6e3859873cb4fa90f",
     "src/pages/Reports.jsx": "3d595fdff4ceb50c30320f75953a549f95f0f0c7",
     "src/pages/Settings.jsx": "68457e82b9eb721394fd4ceecd7cfcf3393e12c9",
-    "src/pages/SocWorkspace.jsx": "63bdc34c819d6641fdda4160ec096752fac744f4",
+    "src/pages/SocWorkspace.jsx": "dacd89e2df8eab4cc3e3f4e543bc2a4f44989880",
     "src/pages/ThreatIntel.jsx": "8430ce43ccc452b0d15fd88a46fb7bc18d77615f",
-    "src/pages/UnifiedWorkspaces.css": "4a10e30cd2f45044727f5c9190c01fd1ee695a74",
+    "src/pages/UnifiedWorkspaces.css": "ba48d36064e1e580f2cb2c9932c779d0185bc9a6",
     "src/pages/Users.jsx": "6e6f9d6a519b066008aee13d3957aa9b5173fb53",
     "src/publicPages/ClientHome.tsx": "c4ec106df0a5d4a8f8f011fa99bba6834aee70a3",
     "src/publicPages/Home.jsx": "f1c1c752b1c389a2339a6cc9518bee4bab4b9afd",
