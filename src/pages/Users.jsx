@@ -1,631 +1,50 @@
-import { useEffect, useMemo, useState } from "react";
-import { ROLE, ROLE_LABELS } from "../auth";
-import api from "../services/api";
+import {useEffect,useState} from "react";
 import useAuth from "../useAuth";
-import {
-  Users as UsersIcon,
-  CheckCircle,
-  AlertCircle,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  User,
-  RefreshCw,
-  Edit2,
-  Lock,
-  Unlock,
-  Trash2,
-  Save,
-  X,
-  Activity,
-  TrendingUp,
-  TrendingDown,
-  Circle,
-  Mail,
-  Plus,
-  UserPlus,
-  Clock,
-  Eye,
-  EyeOff,
-  Key
-} from "lucide-react";
-
-const ROLE_OPTIONS = [ROLE.ADMIN, ROLE.ANALYST, ROLE.USER];
-
-export default function Users() {
-  const { currentUser } = useAuth();
-  const isAdmin = currentUser?.role === ROLE.ADMIN;
-  const isAnalyst = currentUser?.role === ROLE.ANALYST;
-
-  const [users, setUsers] = useState([]);
-  const [form, setForm] = useState({ 
-    name: "", 
-    email: "", 
-    role: ROLE.USER,
-    password: "",
-    confirmPassword: ""
-  });
-  const [editingId, setEditingId] = useState(null);
-  const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState("info");
-  const [loading, setLoading] = useState(true);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  const canManageUsers = isAdmin;
-
-  const generateDummyUsers = () => {
-    return [
-      { id: 1, name: "John Doe", email: "john.doe@intelsoc.com", role: ROLE.ADMIN, status: "active", lastActive: new Date().toISOString() },
-      { id: 2, name: "Jane Smith", email: "jane.smith@intelsoc.com", role: ROLE.ANALYST, status: "active", lastActive: new Date().toISOString() },
-      { id: 3, name: "Mike Johnson", email: "mike.johnson@intelsoc.com", role: ROLE.ANALYST, status: "active", lastActive: new Date(Date.now() - 86400000).toISOString() },
-      { id: 4, name: "Sarah Williams", email: "sarah.williams@intelsoc.com", role: ROLE.USER, status: "inactive", lastActive: null },
-      { id: 5, name: "David Brown", email: "david.brown@intelsoc.com", role: ROLE.USER, status: "active", lastActive: new Date(Date.now() - 3600000).toISOString() },
-      { id: 6, name: "Emily Davis", email: "emily.davis@intelsoc.com", role: ROLE.ANALYST, status: "active", lastActive: new Date().toISOString() },
-    ];
-  };
-
-  const stats = useMemo(() => {
-    const active = users.filter((user) => user.status === "active").length;
-    const suspended = users.filter((user) => user.status !== "active").length;
-    const byRole = {
-      admin: users.filter((user) => user.role === ROLE.ADMIN).length,
-      analyst: users.filter((user) => user.role === ROLE.ANALYST).length,
-      user: users.filter((user) => user.role === ROLE.USER).length,
-    };
-    return { total: users.length, active, suspended, byRole };
-  }, [users]);
-
-  const showMessage = (msg, type = "info") => {
-    setMessage(msg);
-    setMessageType(type);
-    setTimeout(() => setMessage(""), 3000);
-  };
-
-  const resetForm = () => {
-    setForm({ 
-      name: "", 
-      email: "", 
-      role: ROLE.USER,
-      password: "",
-      confirmPassword: ""
-    });
-    setEditingId(null);
-    setShowPassword(false);
-    setShowConfirmPassword(false);
-  };
-
-  const loadUsers = async () => {
-    try {
-      setLoading(true);
-      const data = await api.listUsers();
-      if (data && data.rows && data.rows.length > 0) {
-        setUsers(data.rows || []);
-      } else {
-        console.log("No data from database, using dummy users");
-        setUsers(generateDummyUsers());
-      }
-    } catch (error) {
-      console.error("Failed to load users, using dummy data", error);
-      setUsers(generateDummyUsers());
-      showMessage(error.message || "Failed to load users.", "error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadUsers();
-  }, []);
-
-  const validatePassword = (password) => {
-    if (password.length < 8) {
-      return "Password must be at least 8 characters long";
-    }
-    return null;
-  };
-
-  const saveUser = async (event) => {
-    event.preventDefault();
-    if (!canManageUsers) return;
-
-    if (!form.name.trim() || !form.email.trim()) {
-      showMessage("Name and email are required.", "error");
-      return;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(form.email.trim())) {
-      showMessage("Please enter a valid email address.", "error");
-      return;
-    }
-
-    if (!editingId) {
-      if (!form.password || !form.confirmPassword) {
-        showMessage("Password and confirm password are required for new users.", "error");
-        return;
-      }
-      
-      if (form.password !== form.confirmPassword) {
-        showMessage("Passwords do not match.", "error");
-        return;
-      }
-
-      const passwordError = validatePassword(form.password);
-      if (passwordError) {
-        showMessage(passwordError, "error");
-        return;
-      }
-    }
-
-    if (editingId && (form.password || form.confirmPassword)) {
-      if (form.password !== form.confirmPassword) {
-        showMessage("Passwords do not match.", "error");
-        return;
-      }
-
-      const passwordError = validatePassword(form.password);
-      if (passwordError) {
-        showMessage(passwordError, "error");
-        return;
-      }
-    }
-
-    const duplicateEmail = users.some(
-      (user) => user.email.toLowerCase() === form.email.trim().toLowerCase() && user.id !== editingId
-    );
-
-    if (duplicateEmail) {
-      showMessage("A user with this email already exists.", "error");
-      return;
-    }
-
-    try {
-      const payload = {
-        name: form.name.trim(),
-        email: form.email.trim(),
-        role: form.role,
-        status: "active",
-      };
-      
-      if (form.password) {
-        payload.password = form.password;
-      }
-      
-      if (editingId) {
-        await api.updateUser(editingId, payload);
-        showMessage("User updated successfully.", "success");
-      } else {
-        await api.createUser(payload);
-        showMessage("User created successfully.", "success");
-      }
-      await loadUsers();
-      resetForm();
-    } catch (error) {
-      if (!editingId) {
-        const newUser = {
-          id: users.length + 1,
-          ...payload,
-          lastActive: new Date().toISOString()
-        };
-        setUsers([newUser, ...users]);
-        showMessage("User created successfully (demo mode).", "success");
-        resetForm();
-      } else {
-        const updatedUsers = users.map(u => u.id === editingId ? { ...u, ...payload } : u);
-        setUsers(updatedUsers);
-        showMessage("User updated successfully (demo mode).", "success");
-        resetForm();
-      }
-    }
-  };
-
-  const editUser = (user) => {
-    if (!canManageUsers) return;
-    setForm({ 
-      name: user.name, 
-      email: user.email, 
-      role: user.role,
-      password: "",
-      confirmPassword: ""
-    });
-    setEditingId(user.id);
-    setShowPassword(false);
-    setShowConfirmPassword(false);
-  };
-
-  const deleteUser = async (id) => {
-    if (!canManageUsers) return;
-    const userToDelete = users.find((u) => u.id === id);
-    try {
-      await api.deleteUser(id);
-      await loadUsers();
-      if (editingId === id) {
-        resetForm();
-      }
-      showMessage(`User ${userToDelete?.name} deleted.`, "info");
-    } catch (error) {
-      setUsers(users.filter(u => u.id !== id));
-      showMessage(`User ${userToDelete?.name} deleted (demo mode).`, "info");
-      if (editingId === id) resetForm();
-    }
-  };
-
-  const toggleSuspension = async (id) => {
-    if (!canManageUsers) return;
-    const user = users.find((u) => u.id === id);
-    const newStatus = user?.status === "active" ? "inactive" : "active";
-    try {
-      await api.updateUser(id, { ...user, status: newStatus });
-      await loadUsers();
-      showMessage(`User ${user?.name} ${newStatus === "active" ? "activated" : "deactivated"}.`, "success");
-    } catch (error) {
-      setUsers(users.map(u => u.id === id ? { ...u, status: newStatus } : u));
-      showMessage(`User ${user?.name} ${newStatus === "active" ? "activated" : "deactivated"} (demo mode).`, "success");
-    }
-  };
-
-  const getRoleBadgeStyle = (role) => {
-    switch(role) {
-      case ROLE.ADMIN: return { bg: "rgba(239, 68, 68, 0.15)", color: "#f87171", icon: ShieldAlert };
-      case ROLE.ANALYST: return { bg: "rgba(59, 130, 246, 0.15)", color: "#60a5fa", icon: ShieldCheck };
-      default: return { bg: "rgba(16, 185, 129, 0.15)", color: "#6ee7b7", icon: Shield };
-    }
-  };
-
-  const getHealthPercentage = () => {
-    if (stats.total === 0) return 0;
-    return Math.round((stats.active / stats.total) * 100);
-  };
-
-  const getLastActiveLabel = (lastActive) => {
-    if (!lastActive) return "Never";
-    const date = new Date(lastActive);
-    const now = new Date();
-    const diffHours = Math.floor((now - date) / 3600000);
-    if (diffHours < 1) return "Just now";
-    if (diffHours < 24) return `${diffHours}h ago`;
-    return `${Math.floor(diffHours / 24)}d ago`;
-  };
-
-  return (
-    <div className="users-dashboard">
-      <div className="users-main">
-        <div className="dashboard-header">
-          <div>
-            <h1 className="users-title"> USER MANAGEMENT</h1>
-          </div>
-          <div className="header-actions">
-            <div className="time-range-selector">
-              <button className="time-btn active"><UsersIcon size={12} /> Users</button>
-              <button className="time-btn"><Shield size={12} /> Roles</button>
-              <button className="time-btn"><Activity size={12} /> Audit</button>
-            </div>
-            <button className="refresh-btn" onClick={() => window.location.reload()}>
-              <RefreshCw size={12} /> Sync
-            </button>
-          </div>
-        </div>
-
-        {loading && (
-          <div className="info-banner modern-banner">
-            <div className="banner-content">Loading users from database...</div>
-          </div>
-        )}
-
-        <div className="stats-grid">
-          <div className="stat-card">
-            <div className="stat-icon"><UsersIcon size={18} strokeWidth={1.5} /></div>
-            <div className="stat-info">
-              <span className="stat-value">{stats.total}</span>
-              <span className="stat-label">Total Users</span>
-            </div>
-            <div className="stat-trend up"><TrendingUp size={10} /> +{stats.byRole.admin}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon"><CheckCircle size={18} strokeWidth={1.5} /></div>
-            <div className="stat-info">
-              <span className="stat-value">{stats.active}</span>
-              <span className="stat-label">Active</span>
-            </div>
-            <div className="stat-trend up"><CheckCircle size={10} /> Active</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon"><AlertCircle size={18} strokeWidth={1.5} /></div>
-            <div className="stat-info">
-              <span className="stat-value">{stats.suspended}</span>
-              <span className="stat-label">Suspended</span>
-            </div>
-            <div className="stat-trend down"><TrendingDown size={10} /> Inactive</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon"><ShieldCheck size={18} strokeWidth={1.5} /></div>
-            <div className="stat-info">
-              <span className="stat-value">{stats.byRole.analyst}</span>
-              <span className="stat-label">Analysts</span>
-            </div>
-            <div className="stat-trend up">Security</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon"><Shield size={18} strokeWidth={1.5} /></div>
-            <div className="stat-info">
-              <span className="stat-value">{stats.byRole.user}</span>
-              <span className="stat-label">Read Only</span>
-            </div>
-            <div className="stat-trend down">Viewers</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon"><Activity size={18} strokeWidth={1.5} /></div>
-            <div className="stat-info">
-              <span className="stat-value">{getHealthPercentage()}%</span>
-              <span className="stat-label">Health</span>
-            </div>
-            <div className="stat-trend up">Active %</div>
-          </div>
-        </div>
-
-        {!canManageUsers && (
-          <div className="info-banner modern-banner">
-            <div className="banner-icon"><AlertCircle size={16} /></div>
-            <div className="banner-content">
-              {isAnalyst
-                ? "Analyst access: you can view users, but user management is restricted to admin only."
-                : "User access: read-only dashboard permissions. User management is not available."}
-            </div>
-          </div>
-        )}
-
-        <div className="two-col-grid">
-          <div className="chart-card">
-            <div className="chart-header">
-              <h3>{editingId ? "✏️ Update User" : "👤 Add User"}</h3>
-              <span className="chart-badge">{editingId ? "EDIT MODE" : "NEW USER"}</span>
-            </div>
-            <form onSubmit={saveUser} className="user-form">
-              <div className="form-group">
-                <label>
-                  <span className="label-text">Full Name</span>
-                  <input
-                    value={form.name}
-                    onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
-                    disabled={!canManageUsers}
-                    placeholder="Enter full name"
-                    className="form-input"
-                  />
-                </label>
-              </div>
-
-              <div className="form-group">
-                <label>
-                  <span className="label-text">Email Address</span>
-                  <input
-                    type="email"
-                    value={form.email}
-                    onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))}
-                    disabled={!canManageUsers}
-                    placeholder="name@intelsoc.com"
-                    className="form-input"
-                  />
-                </label>
-              </div>
-
-              <div className="form-group">
-                <label>
-                  <span className="label-text">Role Assignment</span>
-                  <select
-                    value={form.role}
-                    onChange={(event) => setForm((prev) => ({ ...prev, role: event.target.value }))}
-                    disabled={!canManageUsers}
-                    className="form-select"
-                  >
-                    {ROLE_OPTIONS.map((role) => (
-                      <option key={role} value={role}>
-                        {ROLE_LABELS[role]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <div className="form-group">
-                <label>
-                  <span className="label-text">
-                    {editingId ? "New Password (leave blank to keep current)" : "Password"}
-                  </span>
-                  <div className="password-input-wrapper">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      value={form.password}
-                      onChange={(event) => setForm((prev) => ({ ...prev, password: event.target.value }))}
-                      disabled={!canManageUsers}
-                      placeholder="Enter password"
-                      className="form-input password-input"
-                    />
-                    <button
-                      type="button"
-                      className="password-toggle"
-                      onClick={() => setShowPassword(!showPassword)}
-                      tabIndex={-1}
-                    >
-                      {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </button>
-                  </div>
-                  {!editingId && (
-                    <div className="password-requirements">
-                      <Key size={10} />
-                      <span>Minimum 8 characters required</span>
-                    </div>
-                  )}
-                </label>
-              </div>
-
-              <div className="form-group">
-                <label>
-                  <span className="label-text">Confirm Password</span>
-                  <div className="password-input-wrapper">
-                    <input
-                      type={showConfirmPassword ? "text" : "password"}
-                      value={form.confirmPassword}
-                      onChange={(event) => setForm((prev) => ({ ...prev, confirmPassword: event.target.value }))}
-                      disabled={!canManageUsers}
-                      placeholder="Confirm password"
-                      className="form-input password-input"
-                    />
-                    <button
-                      type="button"
-                      className="password-toggle"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      tabIndex={-1}
-                    >
-                      {showConfirmPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </button>
-                  </div>
-                  {form.password && form.confirmPassword && form.password !== form.confirmPassword && (
-                    <div className="password-mismatch">
-                      <AlertCircle size={10} />
-                      <span>Passwords do not match</span>
-                    </div>
-                  )}
-                </label>
-              </div>
-
-              <div className="form-actions">
-                <button type="submit" disabled={!canManageUsers} className="btn-primary">
-                  <Save size={12} /> {editingId ? "Update User" : "Create User"}
-                </button>
-                {editingId && (
-                  <button type="button" className="btn-secondary" onClick={resetForm}>
-                    <X size={12} /> Cancel
-                  </button>
-                )}
-              </div>
-            </form>
-            {message && (
-              <div className={`toast-message ${messageType}`}>
-                <span>{message}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="chart-card">
-            <div className="chart-header">
-              <h3>Role Distribution</h3>
-              <span className="chart-badge">ACCESS LEVELS</span>
-            </div>
-            <div className="role-distribution">
-              <div className="role-item">
-                <div className="role-info">
-                  <span className="role-name" style={{ color: "#f87171" }}><ShieldAlert size={20} /> Administrators</span>
-                  <span className="role-count">{stats.byRole.admin}</span>
-                </div>
-                <div className="progress-bar">
-                  <div className="progress-fill admin" style={{ width: `${stats.total ? (stats.byRole.admin / stats.total) * 100 : 0}%` }}></div>
-                </div>
-                <div className="role-desc">Full system access & user management</div>
-              </div>
-              <div className="role-item">
-                <div className="role-info">
-                  <span className="role-name" style={{ color: "#60a5fa" }}><ShieldCheck size={20} /> Analysts</span>
-                  <span className="role-count">{stats.byRole.analyst}</span>
-                </div>
-                <div className="progress-bar">
-                  <div className="progress-fill analyst" style={{ width: `${stats.total ? (stats.byRole.analyst / stats.total) * 100 : 0}%` }}></div>
-                </div>
-                <div className="role-desc">Threat monitoring & investigation</div>
-              </div>
-              <div className="role-item">
-                <div className="role-info">
-                  <span className="role-name" style={{ color: "#6ee7b7" }}><Shield size={20} /> Read Only Users</span>
-                  <span className="role-count">{stats.byRole.user}</span>
-                </div>
-                <div className="progress-bar">
-                  <div className="progress-fill user" style={{ width: `${stats.total ? (stats.byRole.user / stats.total) * 100 : 0}%` }}></div>
-                </div>
-                <div className="role-desc">View-only dashboard access</div>
-              </div>
-            </div>
-            <div className="role-note">
-              <AlertCircle size={12} />
-              <span>Role changes require admin privileges</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="table-card">
-          <div className="table-header">
-            <h3>User Directory</h3>
-            <div className="table-actions">
-              <span className="table-badge">{users.length} registered</span>
-              <button className="view-all-btn">Export →</button>
-            </div>
-          </div>
-          <div className="table-wrapper">
-            <table className="users-table">
-              <thead>
-                <tr>
-                  <th>User</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                  <th>Status</th>
-                  <th>Last Active</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((user) => {
-                  const roleStyle = getRoleBadgeStyle(user.role);
-                  const RoleIcon = roleStyle.icon;
-                  return (
-                    <tr key={user.id}>
-                      <td>
-                        <div className="user-cell">
-                          <div className="user-avatar">{user.name.charAt(0)}</div>
-                          <div className="user-info">
-                            <div className="user-name">{user.name}</div>
-                            <div className="user-id">ID: {user.id}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="email-cell"><Mail size={10} /> {user.email}</td>
-                      <td>
-                        <span className="role-badge" style={{ background: roleStyle.bg, color: roleStyle.color }}>
-                          <RoleIcon size={8} /> {ROLE_LABELS[user.role]}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={`status-badge ${user.status === "active" ? "active" : "suspended"}`}>
-                          <Circle size={6} fill="currentColor" />
-                          {user.status === "active" ? "Active" : "Suspended"}
-                        </span>
-                      </td>
-                      <td className="last-active"><Clock size={8} /> {getLastActiveLabel(user.lastActive)}</td>
-                      <td>
-                        <div className="action-buttons">
-                          <button onClick={() => editUser(user)} disabled={!canManageUsers} className="action-icon edit" title="Edit user">
-                            <Edit2 size={14} />
-                          </button>
-                          <button onClick={() => toggleSuspension(user.id)} disabled={!canManageUsers} className={`action-icon ${user.status === "active" ? "suspend" : "activate"}`} title={user.status === "active" ? "Deactivate user" : "Activate user"}>
-                            {user.status !== "active" ? <Unlock size={14} /> : <Lock size={14} />}
-                          </button>
-                          <button onClick={() => deleteUser(user.id)} disabled={!canManageUsers} className="action-icon delete" title="Delete user">
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="dashboard-footer">
-          <p>User management v2.0 | RBAC enabled | Audit logging active</p>
-        </div>
-      </div>
-
-      <style>{`
+import {DEMO_MODE} from "../auth";
+import {formatWorkspaceDate} from "../services/preferences";
+import {listAccounts,createAccount,changeAccount,normalizeRole} from "../services/userDirectory";
+import {Users as UsersIcon,CheckCircle,AlertCircle,Shield,ShieldAlert,ShieldCheck,User,RefreshCw,Edit2,Lock,Unlock,Trash2,Save,X,Mail,Clock,Circle,Eye,Key,Search} from "lucide-react";
+const roles=[["administrator","Administrator",ShieldAlert,"#f87171","admin"],["analyst","Analyst",ShieldCheck,"#60a5fa","analyst"],["viewer","Viewer",Shield,"#6ee7b7","user"]];
+const states=["active","invited","suspended","deactivated"];
+const labels={active:"Active",invited:"Invited",suspended:"Suspended",deactivated:"Deactivated"};
+const colors={active:"#6ee7b7",invited:"#ffaa44",suspended:"#f87171",deactivated:"#94a3b8"};
+const empty={name:"",email:"",role:"viewer"};
+export default function Users(){
+ const {currentUser}=useAuth(),admin=normalizeRole(currentUser?.role)==="administrator";
+ const [users,setUsers]=useState([]),[form,setForm]=useState(empty),[editing,setEditing]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[revision,setRevision]=useState(0),[query,setQuery]=useState(""),[roleFilter,setRoleFilter]=useState("all"),[statusFilter,setStatusFilter]=useState("all"),[page,setPage]=useState(1),[selected,setSelected]=useState(null),[confirm,setConfirm]=useState(null);
+ useEffect(()=>{let live=true;setLoading(true);setError("");if(!admin){setUsers([]);setLoading(false);return}listAccounts(currentUser).then(v=>{if(live)setUsers(v)}).catch(e=>{if(live){setError(e.message);setUsers([])}}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[revision,admin,currentUser?.id]);
+ useEffect(()=>{const handler=e=>{if(e.key==="Escape"){if(confirm)setConfirm(null);else setSelected(null)}};document.addEventListener("keydown",handler);return()=>document.removeEventListener("keydown",handler)},[confirm]);
+ const reload=()=>setRevision(v=>v+1),self=u=>String(u.id)===String(currentUser?.user_id??currentUser?.id),allowed=u=>admin&&!busy&&!self(u),reset=()=>{setEditing(null);setForm(empty)};
+ const detail=users.find(u=>u.id===selected);
+ const count=(k,v)=>users.filter(u=>u[k]===v).length;
+ const filtered=users.filter(u=>(roleFilter==="all"||u.role===roleFilter)&&(statusFilter==="all"||u.status===statusFilter)&&[u.name,u.email,u.id].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+ const pages=Math.max(1,Math.ceil(filtered.length/10)),p=Math.min(page,pages);
+ const choose=(k,v)=>{setRoleFilter(k==="role"?v:"all");setStatusFilter(k==="status"?v:"all");setPage(1)};
+ const edit=u=>{if(!allowed(u))return;setEditing(u.id);setForm({name:u.name,email:u.email,role:u.role});setNotice("");setSelected(null)};
+ const ask=(u,op,value)=>{if(!allowed(u))return;setConfirm({u,op,value});setNotice("")};
+ const save=async e=>{e.preventDefault();if(!admin||busy)return;setNotice("");setError("");if(editing){const u=users.find(x=>x.id===editing);if(u&&u.role!==form.role)ask(u,"role",form.role);else setNotice("No role change selected.");return}setBusy(true);try{setNotice(await createAccount(currentUser,form));reset();reload()}catch(e){setError(e.message)}finally{setBusy(false)}};
+ const execute=async()=>{if(!confirm||busy||!allowed(confirm.u))return;setBusy(true);setError("");try{setNotice(await changeAccount(currentUser,confirm.u.id,confirm.op,confirm.value));if(confirm.op==="delete")setSelected(null);reset();setConfirm(null);reload()}catch(e){setError(e.message)}finally{setBusy(false)}};
+ const exportCsv=()=>{const esc=v=>'"'+String(v??"").replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';const cols=["id","name","email","role","status","last_login_at"];const csv=[cols.join(","),...filtered.map(u=>cols.map(k=>esc(u[k])).join(","))].join("\n");const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="intelsoc-users.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+ const actionBtn=(Icon,label,cls,fn,disabled=false)=><button type="button" aria-label={label} title={label} className={"action-icon "+cls} disabled={disabled} onClick={fn}><Icon size={14}/></button>;
+ const select=(value,fn,opts,label)=><select className="form-select" aria-label={label} value={value} onChange={e=>{fn(e.target.value);setPage(1)}}>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>;
+ const stateBadge=u=><span className="status-badge" style={{background:(colors[u.status]||"#94a3b8")+"15",color:colors[u.status]||"#94a3b8"}}><Circle size={6} fill="currentColor"/>{labels[u.status]||u.status}</span>;
+ const roleBadge=u=>{const [,label,Icon,color]=roles.find(r=>r[0]===u.role)||roles[2];return <span className="role-badge" style={{background:color+"15",color}}><Icon size={9}/>{label}</span>};
+ const operationLabel=c=>c.op==="status"?(c.value==="active"?"Reactivate account":c.value==="suspended"?"Suspend account":"Deactivate account"):c.op==="role"?"Change role":c.op==="delete"?"Delete local account":c.op==="resend-invitation"?"Resend invitation":"Send password reset";
+ return (
+ <div className="users-dashboard"><div className="users-main"><div className="dashboard-header"><h1 className="users-title">USER MANAGEMENT</h1><button className="refresh-btn" disabled={loading||busy||!admin} onClick={reload}><RefreshCw size={12}/> Sync</button></div>
+ {DEMO_MODE&&<p className="um-note">Local account directory · no actual account provisioning or email delivery</p>}{!admin&&<div className="info-banner modern-banner">Administrator authorization required.</div>}{loading&&<p className="um-note">Loading users...</p>}{error&&<div className="toast-message error" role="alert">{error}</div>}{notice&&<div className="toast-message info" role="status">{notice}</div>}
+ <div className="stats-grid">{[["Total Users",UsersIcon,"#22d3ee",users.length,"all","all"],["Active",CheckCircle,"#34d399",count("status","active"),"status","active"],["Invited",Mail,"#ffaa44",count("status","invited"),"status","invited"],["Suspended",Lock,"#ff6666",count("status","suspended"),"status","suspended"],["Deactivated",User,"#94a3b8",count("status","deactivated"),"status","deactivated"],["Administrators",Shield,"#a78bfa",count("role","administrator"),"role","administrator"]].map(([l,Icon,c,n,k,v])=><button className="stat-card" key={l} onClick={()=>choose(k,v)}><div className="stat-icon" style={{color:c,background:c+"15"}}><Icon size={18}/></div><div className="stat-info"><span className="stat-value">{loading||error||!admin?"—":n}</span><span className="stat-label">{l}</span></div></button>)}</div>
+ <div className="two-col-grid"><div className="chart-card"><div className="chart-header"><h3>{editing?"Update User":"Add User"}</h3><span className="chart-badge">{editing?"EDIT MODE":"NEW USER"}</span></div><form className="user-form" onSubmit={save}>
+ <div className="form-group"><label><span className="label-text">Username</span><input className="form-input" required minLength={3} maxLength={64} readOnly={!!editing} disabled={!admin||busy} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Enter username"/></label></div>
+ <div className="form-group"><label><span className="label-text">Email Address</span><input className="form-input" required type="email" maxLength={254} readOnly={!!editing} disabled={!admin||busy} value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))} placeholder="name@intelsoc.com"/></label></div>
+ <div className="form-group"><label><span className="label-text">Role Assignment</span><select className="form-select" disabled={!admin||busy} value={form.role} onChange={e=>setForm(f=>({...f,role:e.target.value}))}>{roles.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
+ <p className="um-note">{editing?"Role changes are supported. Username and email are read-only.":"Invitation-based account creation. Recipients set their own password after activation."}</p><div className="form-actions"><button className="btn-primary" disabled={!admin||busy||loading} type="submit"><Save size={12}/>{editing?"Update Role":"Create User & Send Invitation"}</button>{editing&&<button className="btn-secondary" type="button" onClick={reset}><X size={12}/> Cancel</button>}</div></form></div>
+ <div className="chart-card"><div className="chart-header"><h3>Role Distribution</h3><span className="chart-badge">ACCESS LEVELS</span></div><div className="role-distribution">{roles.map(([v,l,Icon,c,cls],i)=><div className="role-item" key={v}><div className="role-info"><span className="role-name" style={{color:c}}><Icon size={20}/> {l}s</span><span className="role-count">{count("role",v)}</span></div><div className="progress-bar"><div className={"progress-fill "+cls} style={{width:(users.length?count("role",v)/users.length*100:0)+"%"}}/></div><div className="role-desc">{["Administrative and account management permissions","Threat monitoring & investigation","Read-only authorized access"][i]}</div></div>)}</div><div className="role-note"><AlertCircle size={12}/>Role changes require administrator privileges</div></div></div>
+ <div className="table-card"><div className="table-header"><h3>User Directory</h3><div className="table-actions"><span className="table-badge">{users.length} registered</span><button className="view-all-btn" disabled={!admin||loading} onClick={exportCsv}>Export →</button></div></div><div className="um-filters"><div className="um-search"><Search size={14}/><input aria-label="Search users" placeholder="Search users..." value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}}/></div>{select(roleFilter,setRoleFilter,[["all","All roles"],...roles.map(x=>x.slice(0,2))],"Role filter")}{select(statusFilter,setStatusFilter,[["all","All statuses"],...states.map(x=>[x,labels[x]])],"Status filter")}</div>
+ <div className="table-wrapper"><table className="users-table"><thead><tr>{["User","Email","Role","Status","Last Login","Actions"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{filtered.slice((p-1)*10,p*10).map(u=><tr key={u.id}><td><button className="um-user-link user-cell" onClick={()=>setSelected(u.id)}><div className="user-avatar">{u.name.charAt(0).toUpperCase()}</div><div className="user-info"><span className="user-name">{u.name}</span><span className="user-id">ID: {u.id}</span></div></button></td><td><span className="email-cell"><Mail size={10}/> {u.email}</span></td><td>{roleBadge(u)}</td><td>{stateBadge(u)}</td><td><span className="last-active"><Clock size={8}/> {u.last_login_at?formatWorkspaceDate(u.last_login_at):"—"}</span></td><td><div className="action-buttons">{actionBtn(Edit2,"Edit user","edit",()=>edit(u),!allowed(u))}{actionBtn(u.status==="active"?Lock:Unlock,u.status==="active"?"Suspend account":"Reactivate account",u.status==="active"?"suspend":"activate",()=>ask(u,"status",u.status==="active"?"suspended":"active"),!allowed(u)||u.status==="invited")}{actionBtn(Trash2,DEMO_MODE?"Delete local account":"Delete unavailable in backend","delete",()=>ask(u,"delete"),!allowed(u)||!DEMO_MODE)}</div></td></tr>)}{!filtered.length&&<tr><td colSpan={6} className="um-empty">{loading?"Loading...":error?"User directory unavailable.":"No matching accounts."}</td></tr>}</tbody></table></div><div className="um-pagination"><button className="refresh-btn" disabled={p===1} onClick={()=>setPage(p-1)}>Previous</button><span>{p} / {pages} · {filtered.length} accounts</span><button className="refresh-btn" disabled={p===pages} onClick={()=>setPage(p+1)}>Next</button></div></div><div className="dashboard-footer">Role-based access control | Account lifecycle management</div></div>
+ {detail&&<div className="um-overlay" onClick={()=>setSelected(null)}><aside className="um-drawer" role="dialog" aria-modal="true" aria-label="User details" onClick={e=>e.stopPropagation()}><div className="chart-header"><h3>{detail.name}</h3>{actionBtn(X,"Close details","edit",()=>setSelected(null))}</div><div className="um-details">{[["Username",detail.name],["Email",detail.email],["Role",roleBadge(detail)],["Status",stateBadge(detail)],["Account ID",detail.id],["Created",detail.created_at?formatWorkspaceDate(detail.created_at):"—"],["Last login",detail.last_login_at?formatWorkspaceDate(detail.last_login_at):"—"],["Password changed",detail.password_changed_at?formatWorkspaceDate(detail.password_changed_at):"—"],["Created by",detail.created_by||"—"]].map(([l,v])=><div key={l}><span>{l}</span><strong>{v}</strong></div>)}</div><div className="um-filters">{actionBtn(Edit2,"Edit role","edit",()=>edit(detail),!allowed(detail))}{detail.status==="invited"&&<button className="refresh-btn" disabled={!allowed(detail)} onClick={()=>ask(detail,"resend-invitation")}>Resend invitation</button>}{detail.status==="active"&&<button className="refresh-btn" disabled={!allowed(detail)} onClick={()=>ask(detail,"reset-password")}>Send password reset</button>}{["active","suspended"].includes(detail.status)&&<button className="refresh-btn" disabled={!allowed(detail)} onClick={()=>ask(detail,"status","deactivated")}>Deactivate account</button>}</div></aside></div>}
+ {confirm&&<div className="um-overlay um-confirm" onClick={()=>!busy&&setConfirm(null)}><section className="chart-card" role="dialog" aria-modal="true" aria-label="Confirm account change" onClick={e=>e.stopPropagation()}><h3>{operationLabel(confirm)}</h3><p className="um-note">{confirm.u.name} · {confirm.u.email}</p>{confirm.value&&<p className="um-note">New value: {confirm.value}</p>}<p className="um-note">{DEMO_MODE?"This affects the local directory only.":"The backend will validate permissions and account protections."}</p>{error&&<p role="alert" className="toast-message error">{error}</p>}<div className="form-actions"><button className="btn-secondary" disabled={busy} onClick={()=>setConfirm(null)}>Cancel</button><button className="btn-primary" disabled={busy} onClick={execute}>{busy?"Processing...":"Confirm"}</button></div></section></div>}
+<style>{`
         * { margin: 0; padding: 0; box-sizing: border-box; }
         .users-dashboard { display: flex; min-height: 100vh; background: #0a0a0f; font-family: 'Inter', 'SF Mono', monospace, system-ui; }
         .users-main { flex: 1; padding: 20px 24px; overflow-x: auto; background: radial-gradient(circle at 20% 10%, #0d1117 0%, #050508 100%); }
@@ -840,7 +259,34 @@ export default function Users() {
         @media (max-width: 1200px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } }
         @media (max-width: 900px) { .two-col-grid { grid-template-columns: 1fr; } .users-main { padding: 16px; } }
         @media (max-width: 600px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } .dashboard-header { flex-direction: column; align-items: flex-start; } }
-      `}</style>
-    </div>
-  );
+      
+.app-layout .page-content .users-dashboard,.app-layout .page-content .users-main{background:transparent!important;}
+.users-main{min-width:0;}
+.app-layout .page-content .users-dashboard :is(.stat-card,.chart-card,.table-card){background:var(--soc-glass)!important;box-shadow:none;backdrop-filter:none!important;}
+.app-layout .page-content .users-dashboard :is(.stat-card,.chart-card,.table-card):hover{background:var(--soc-glass-hover)!important;}
+.users-dashboard .stat-card{text-align:left;min-width:0;cursor:pointer;gap:8px;}
+.users-dashboard .stat-icon{flex-shrink:0;width:34px;height:34px;}
+.users-dashboard .stats-grid{grid-template-columns:repeat(6,minmax(0,1fr));}
+.users-dashboard .um-note{font-size:11px;color:var(--soc-muted);margin:10px 0;line-height:1.5;}
+.users-dashboard .um-filters,.users-dashboard .um-pagination{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;}
+.users-dashboard .um-filters .form-select{width:auto;min-width:120px;}
+.um-search{display:flex;align-items:center;gap:8px;flex:1;border:1px solid var(--soc-border);border-radius:30px;background:var(--soc-control);padding:8px 12px;min-width:180px;}
+.um-search input{border:0;outline:0;background:none;color:var(--soc-text);font-size:11px;width:100%;}
+.um-pagination{justify-content:flex-end;font-size:11px;}
+.um-user-link{background:none;border:0;color:inherit;cursor:pointer;text-align:left;}
+.um-empty{text-align:center!important;padding:30px!important;}
+.users-dashboard button:disabled{opacity:.45;cursor:not-allowed;}
+.um-overlay{position:fixed;inset:0;display:flex;justify-content:flex-end;background:#0008;z-index:10000;}
+.um-drawer{width:min(480px,100vw);height:100%;overflow:auto;background:#0d151e;color:var(--soc-text);padding:24px;border-left:1px solid var(--soc-border);}
+.um-details>div{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--soc-border);padding:14px 0;font-size:12px;}
+.um-details span{color:var(--soc-muted);}
+.um-details strong{text-align:right;overflow-wrap:anywhere;min-width:0;}
+.um-confirm{z-index:10001;align-items:center;justify-content:center;}
+.app-layout .page-content .users-dashboard .um-confirm .chart-card{background:#0d151e!important;max-width:420px;width:90%;}
+.app-layout[data-soc-theme="light"] .um-drawer,.app-layout[data-soc-theme="light"] .page-content .users-dashboard .um-confirm .chart-card{background:#f4f8fa!important;}
+@media(max-width:1050px){.users-dashboard .stats-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:600px){.users-dashboard .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+`}</style>
+ </div>
+ );
 }

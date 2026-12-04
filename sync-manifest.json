@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "settings-detection-rules-v4",
+  "revision": "users-settings-v5",
   "files": {
     "README.md": "845faeb1b45b97bf38fbf80681dfe8d331384ac1",
     "eslint.config.js": "4fa125da29e01fa85529cfa06a83a7c0ce240d55",
@@ -46,11 +46,11 @@
     "src/pages/Login.jsx": "eafea849280a22eaafe72fda3bfc7db4b7fce91e",
     "src/pages/Logs.jsx": "0fd18cd8729af99b7cb800c6e3859873cb4fa90f",
     "src/pages/Reports.jsx": "3d595fdff4ceb50c30320f75953a549f95f0f0c7",
-    "src/pages/Settings.jsx": "78af90e4121dc610d66bfaa2466e72f404bca9c3",
+    "src/pages/Settings.jsx": "68457e82b9eb721394fd4ceecd7cfcf3393e12c9",
     "src/pages/SocWorkspace.jsx": "63bdc34c819d6641fdda4160ec096752fac744f4",
     "src/pages/ThreatIntel.jsx": "8430ce43ccc452b0d15fd88a46fb7bc18d77615f",
     "src/pages/UnifiedWorkspaces.css": "4a10e30cd2f45044727f5c9190c01fd1ee695a74",
-    "src/pages/Users.jsx": "c838c008d2d4348f63c74e21fb123acaef77efea",
+    "src/pages/Users.jsx": "6e6f9d6a519b066008aee13d3957aa9b5173fb53",
     "src/publicPages/ClientHome.tsx": "c4ec106df0a5d4a8f8f011fa99bba6834aee70a3",
     "src/publicPages/Home.jsx": "f1c1c752b1c389a2339a6cc9518bee4bab4b9afd",
     "src/services/api.js": "4eefa5d04c9cc89e06147a4e21e36858caa18af6",
@@ -62,7 +62,8 @@
     "tailwind.config.cjs": "17defe58516559a783cef5f9dcba068d76bfbc09",
     "vite.config.js": "e521eeb40fbcb6398047dcaca8b1fa67bcb39f88",
     "src/services/preferences.js": "58090a750d66ad7b3e8693d393c207561dbd673a",
-    "src/services/detectionRules.js": "3af3b2509bfb7aaf702069119e5c05cb331c5ef2"
+    "src/services/detectionRules.js": "3af3b2509bfb7aaf702069119e5c05cb331c5ef2",
+    "src/services/userDirectory.js": "0313106bfb3ff3465768e1a4a73c33ebfc1a026c"
   },
   "baseline": {
     "README.md": "a36934d874c7fbc51aecd1c66dffc106f60693a9",
