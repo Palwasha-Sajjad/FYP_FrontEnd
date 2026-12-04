@@ -1,464 +1,87 @@
-import { useState, useEffect } from "react";
-import Sidebar from "../components/Sidebar";
-import { api } from "../services/api";
-import { 
-  Database, 
-  AlertTriangle, 
-  AlertCircle, 
-  Info, 
-  Search, 
-  Download, 
-  RefreshCw, 
-  Shield,
-  Server,
-  Activity,
-  Clock,
-  MapPin,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  Terminal
-} from "lucide-react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { useLocation,useNavigate } from "react-router-dom";
+import { Database,Monitor,Terminal,ShieldAlert,Search,Download,RefreshCw,ChevronLeft,ChevronRight,Eye,X,Columns3,Check,Copy,RotateCcw } from "lucide-react";
+import { AreaChart,Area,XAxis,YAxis,CartesianGrid,Tooltip,ResponsiveContainer } from "recharts";
+import {loadDashboard} from "../services/dashboardService";
 
-export default function Logs() {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedSeverity, setSelectedSeverity] = useState("all");
-  const [selectedSource, setSelectedSource] = useState("all");
-  const [selectedIpStatus, setSelectedIpStatus] = useState("all");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [logs, setLogs] = useState([]);
-  const [stats, setStats] = useState({ total: 0, critical: 0, warning: 0, info: 0 });
-  const [ipStatusMap, setIpStatusMap] = useState({});
-  const [loading, setLoading] = useState(true);
-  const itemsPerPage = 12;
-
-  // Dummy data generator
-  const generateDummyLogs = () => {
-    const dummyLogs = [];
-    const severities = ["critical", "warning", "info"];
-    const categories = ["auth", "network", "security", "admin", "database", "api", "filesystem"];
-    const actions = ["Login Attempt", "Firewall Block", "Malware Detected", "Port Scan", "SQL Injection", "API Request", "File Access", "Config Change"];
-    const users = ["admin", "system", "user1", "user2", "api-gateway", "security-bot"];
-    const ips = [
-      { ip: "192.168.1.100", location: "New York, US", uptime: 99.8, downtime: 2 },
-      { ip: "45.33.22.11", location: "Los Angeles, US", uptime: 97.2, downtime: 5 },
-      { ip: "185.142.53.12", location: "Moscow, RU", uptime: 94.5, downtime: 8 },
-      { ip: "103.102.44.23", location: "Beijing, CN", uptime: 98.1, downtime: 3 },
-      { ip: "87.250.224.10", location: "Berlin, DE", uptime: 99.2, downtime: 1 },
-      { ip: "203.0.113.42", location: "Sydney, AU", uptime: 96.8, downtime: 4 },
-    ];
-
-    for (let i = 1; i <= 150; i++) {
-      const ipData = ips[i % ips.length];
-      const severity = severities[Math.floor(Math.random() * severities.length)];
-      const category = categories[Math.floor(Math.random() * categories.length)];
-      const action = actions[Math.floor(Math.random() * actions.length)];
-      const user = users[Math.floor(Math.random() * users.length)];
-      const date = new Date();
-      date.setHours(date.getHours() - Math.floor(Math.random() * 72));
-      
-      dummyLogs.push({
-        id: i,
-        timestamp: date.toISOString(),
-        time: date.toLocaleTimeString(),
-        date: date.toLocaleDateString(),
-        ip: ipData.ip,
-        ipLocation: ipData.location,
-        uptime: ipData.uptime,
-        lastDowntime: `${Math.floor(Math.random() * 24)}h ago`,
-        downtimeCount: ipData.downtime,
-        isDowntimeEvent: Math.random() > 0.8,
-        action: action,
-        severity: severity,
-        category: category,
-        user: user,
-        endpoint: `/api/${category}`,
-        details: `Sample log entry ${i}`,
-        statusCode: [200, 200, 200, 401, 403, 500][Math.floor(Math.random() * 6)]
-      });
-    }
-    
-    // Sort by timestamp descending
-    return dummyLogs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-  };
-
-  useEffect(() => {
-    const loadLogs = async () => {
-      setLoading(true);
-      try {
-        const [{ rows: rawRows }, { rows: geoRows }] = await Promise.all([
-          api.readTable("logs_raw", 300),
-          api.readTable("ip_geolocation", 500),
-        ]);
-        
-        // Check if we got real data
-        if (rawRows && rawRows.length > 0) {
-          const geoByIp = new Map(geoRows.map((row) => [String(row.ip_address), row]));
-          const mapped = rawRows.map((row) => {
-            const ts = new Date(row.received_at ?? Date.now());
-            const geo = geoByIp.get(String(row.ip_address));
-            return {
-              id: row.log_id,
-              timestamp: ts.toISOString(),
-              time: ts.toLocaleTimeString(),
-              date: ts.toLocaleDateString(),
-              ip: String(row.ip_address || "N/A"),
-              ipLocation: geo ? `${geo.city || "Unknown"}, ${geo.country || "Unknown"}` : "Unknown",
-              uptime: Math.floor(Math.random() * 10) + 90, // Mock uptime for demo
-              lastDowntime: `${Math.floor(Math.random() * 24)}h ago`,
-              downtimeCount: Math.floor(Math.random() * 10),
-              isDowntimeEvent: Math.random() > 0.8,
-              action: row.source || "Incoming Log",
-              severity: row.severity || "info",
-              category: row.category || "database",
-              user: row.user || "system",
-              endpoint: "/logs_raw",
-              details: JSON.stringify(row.raw_log || {}),
-              statusCode: row.status_code || 200,
-            };
-          });
-          setLogs(mapped);
-        } else {
-          // Use dummy data if no real data
-          console.log("No data from database, using dummy data");
-          setLogs(generateDummyLogs());
-        }
-      } catch (error) {
-        console.error("Failed to load logs from backend, using dummy data", error);
-        setLogs(generateDummyLogs());
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadLogs();
-  }, []);
-
-  const allLogs = logs;
-
-  // Build IP status map for filtering
-  useEffect(() => {
-    const uniqueIps = [...new Map(allLogs.map(log => [log.ip, log])).values()];
-    const map = {};
-    uniqueIps.forEach(ipInfo => {
-      map[ipInfo.ip] = {
-        uptime: ipInfo.uptime,
-        downtimeCount: ipInfo.downtimeCount,
-        lastDowntime: ipInfo.lastDowntime,
-        location: ipInfo.ipLocation
-      };
-    });
-    setIpStatusMap(map);
-  }, [allLogs]);
-
-  useEffect(() => {
-    const critical = allLogs.filter(l => l.severity === "critical").length;
-    const warning = allLogs.filter(l => l.severity === "warning").length;
-    const info = allLogs.filter(l => l.severity === "info").length;
-    setStats({ total: allLogs.length, critical, warning, info });
-  }, [allLogs]);
-
-  // Filter logs
-  const filteredLogs = allLogs.filter(log => {
-    const matchesSearch = searchTerm === "" || 
-      log.ip.includes(searchTerm) || 
-      log.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.user.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesSeverity = selectedSeverity === "all" || log.severity === selectedSeverity;
-    const matchesSource = selectedSource === "all" || log.category === selectedSource;
-    
-    // IP status filter
-    let matchesIpStatus = true;
-    if (selectedIpStatus !== "all") {
-      const uptime = ipStatusMap[log.ip]?.uptime || 100;
-      if (selectedIpStatus === "good") matchesIpStatus = uptime >= 99;
-      else if (selectedIpStatus === "warning") matchesIpStatus = uptime >= 95 && uptime < 99;
-      else if (selectedIpStatus === "critical") matchesIpStatus = uptime < 95;
-    }
-    
-    return matchesSearch && matchesSeverity && matchesSource && matchesIpStatus;
-  });
-
-  // Pagination
-  const totalPages = Math.ceil(filteredLogs.length / itemsPerPage);
-  const paginatedLogs = filteredLogs.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-
-  const getSeverityColor = (severity) => {
-    switch(severity) {
-      case "critical": return { bg: "rgba(255,68,68,0.12)", color: "#ff6666", label: "Critical", icon: AlertCircle };
-      case "warning": return { bg: "rgba(255,136,0,0.12)", color: "#ffaa44", label: "Warning", icon: AlertTriangle };
-      default: return { bg: "rgba(68,170,68,0.12)", color: "#66ff66", label: "Info", icon: Info };
-    }
-  };
-
-  const getCategoryIcon = (category) => {
-    const icons = {
-      auth: Shield,
-      network: Server,
-      security: AlertTriangle,
-      admin: Terminal,
-      database: Database,
-      api: Activity,
-      filesystem: Database
-    };
-    return icons[category] || Activity;
-  };
-
-  const getCategoryLabel = (category) => {
-    const labels = {
-      auth: "Auth",
-      network: "Network",
-      security: "Security",
-      admin: "Admin",
-      database: "DB",
-      api: "API",
-      filesystem: "Files"
-    };
-    return labels[category] || category;
-  };
-
-  const getUptimeStatus = (uptime) => {
-    if (uptime >= 99) return { label: "Excellent", color: "#66ff66" };
-    if (uptime >= 95) return { label: "Good", color: "#ffcc00" };
-    return { label: "Poor", color: "#ff6666" };
-  };
-
-  return (
-    <div className="logs-container">
-      {/* <Sidebar /> */}
-      
-      <div className="logs-main">
-        {/* Header */}
-        <div className="logs-header">
-          <div>
-            <h1 className="logs-title">SYSTEM LOGS</h1>
-            <p className="logs-subtitle">Real-time Log Monitoring & Analysis</p>
-          </div>
-          <div className="header-actions">
-            <button className="export-btn" onClick={() => alert("Exporting logs...")}>
-              <Download size={12} /> Export
-            </button>
-            <button className="refresh-btn" onClick={() => window.location.reload()}>
-              <RefreshCw size={12} /> Refresh
-            </button>
-          </div>
-        </div>
-
-        {/* Stats Cards */}
-        <div className="stats-row">
-          <div className="stat-mini">
-            <span className="stat-mini-icon">
-              <Database size={20} strokeWidth={1.5} />
-            </span>
-            <div>
-              <div className="stat-mini-value">{stats.total.toLocaleString()}</div>
-              <div className="stat-mini-label">Total Events</div>
-            </div>
-          </div>
-          <div className="stat-mini critical">
-            <span className="stat-mini-icon">
-              <AlertCircle size={20} strokeWidth={1.5} />
-            </span>
-            <div>
-              <div className="stat-mini-value">{stats.critical}</div>
-              <div className="stat-mini-label">Critical</div>
-            </div>
-          </div>
-          <div className="stat-mini warning">
-            <span className="stat-mini-icon">
-              <AlertTriangle size={20} strokeWidth={1.5} />
-            </span>
-            <div>
-              <div className="stat-mini-value">{stats.warning}</div>
-              <div className="stat-mini-label">Warnings</div>
-            </div>
-          </div>
-          <div className="stat-mini info">
-            <span className="stat-mini-icon">
-              <Info size={20} strokeWidth={1.5} />
-            </span>
-            <div>
-              <div className="stat-mini-value">{stats.info}</div>
-              <div className="stat-mini-label">Info</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Filters */}
-        <div className="filters-bar">
-          <div className="search-box">
-            <span className="search-icon"><Search size={14} /></span>
-            <input
-              type="text"
-              placeholder="Search IP, action, or user..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          
-          <select className="filter-select" value={selectedSeverity} onChange={(e) => setSelectedSeverity(e.target.value)}>
-            <option value="all">All Severities</option>
-            <option value="critical">Critical</option>
-            <option value="warning">Warning</option>
-            <option value="info">Info</option>
-          </select>
-
-          <select className="filter-select" value={selectedSource} onChange={(e) => setSelectedSource(e.target.value)}>
-            <option value="all">All Sources</option>
-            <option value="auth">Authentication</option>
-            <option value="network">Network</option>
-            <option value="security">Security</option>
-            <option value="admin">Administration</option>
-            <option value="database">Database</option>
-            <option value="api">API</option>
-          </select>
-
-          <select className="filter-select" value={selectedIpStatus} onChange={(e) => setSelectedIpStatus(e.target.value)}>
-            <option value="all">All IP Status</option>
-            <option value="good">Excellent (≥99%)</option>
-            <option value="warning">Good (95-99%)</option>
-            <option value="critical">Poor (&lt;95%)</option>
-          </select>
-
-          <div className="filter-results">
-            {paginatedLogs.length} / {filteredLogs.length}
-          </div>
-        </div>
-
-        {/* Logs Table with IP Uptime/Downtime */}
-        <div className="table-wrapper">
-          {loading ? (
-            <div className="loading-state">
-              <RefreshCw size={32} className="loading-spinner" />
-              <p>Loading logs...</p>
-            </div>
-          ) : (
-            <table className="logs-table">
-              <thead>
-                <tr>
-                  <th>Severity</th>
-                  <th>Time</th>
-                  <th>Source IP / Location</th>
-                  <th>Uptime</th>
-                  <th>Downtime</th>
-                  <th>Last Incident</th>
-                  <th>Event</th>
-                  <th>Category</th>
-                  <th>User</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginatedLogs.map((log) => {
-                  const severityStyle = getSeverityColor(log.severity);
-                  const uptimeStatus = getUptimeStatus(log.uptime);
-                  const SeverityIcon = severityStyle.icon;
-                  const CategoryIcon = getCategoryIcon(log.category);
-                  
-                  return (
-                    <tr key={log.id} className={`log-row ${log.severity}`}>
-                      <td className="severity-cell">
-                        <span className="severity-badge" style={{ background: severityStyle.bg, color: severityStyle.color }}>
-                          <SeverityIcon size={10} /> {severityStyle.label}
-                        </span>
-                      </td>
-                      <td className="timestamp-cell">
-                        <div>{log.time}</div>
-                        <div className="timestamp-date">{log.date}</div>
-                      </td>
-                      <td className="ip-cell">
-                        <code className="ip-code">{log.ip}</code>
-                        <div className="ip-location-wrapper">
-                          <MapPin size={8} />
-                          <span className="ip-location">{log.ipLocation}</span>
-                        </div>
-                      </td>
-                      <td className="uptime-cell">
-                        <div className="uptime-bar-container">
-                          <div className="uptime-bar" style={{ width: `${log.uptime}%`, background: uptimeStatus.color }}></div>
-                        </div>
-                        <div className="uptime-value" style={{ color: uptimeStatus.color }}>
-                          {log.uptime}% <span className="uptime-label">{uptimeStatus.label}</span>
-                        </div>
-                      </td>
-                      <td className="downtime-cell">
-                        <div className="downtime-count">
-                          <Clock size={10} /> {log.downtimeCount} incidents
-                        </div>
-                      </td>
-                      <td className="last-downtime-cell">
-                        <div className="last-downtime">{log.lastDowntime}</div>
-                        {log.isDowntimeEvent && <span className="downtime-badge">Downtime Event</span>}
-                      </td>
-                      <td className="action-cell">{log.action}</td>
-                      <td>
-                        <span className="category-tag">
-                          <CategoryIcon size={8} style={{ marginRight: 4 }} />
-                          {getCategoryLabel(log.category)}
-                        </span>
-                      </td>
-                      <td>{log.user}</td>
-                      <td>
-                        <span className={`status-code ${log.statusCode === 200 ? "success" : log.statusCode === 401 ? "warning" : "error"}`}>
-                          {log.statusCode}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        {/* Pagination */}
-        {totalPages > 1 && !loading && (
-          <div className="pagination">
-            <button 
-              className="page-btn" 
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              disabled={currentPage === 1}
-            >
-              <ChevronLeft size={12} /> Prev
-            </button>
-            <div className="page-numbers">
-              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                let pageNum;
-                if (totalPages <= 5) {
-                  pageNum = i + 1;
-                } else if (currentPage <= 3) {
-                  pageNum = i + 1;
-                } else if (currentPage >= totalPages - 2) {
-                  pageNum = totalPages - 4 + i;
-                } else {
-                  pageNum = currentPage - 2 + i;
-                }
-                return (
-                  <button
-                    key={pageNum}
-                    className={`page-num ${currentPage === pageNum ? "active" : ""}`}
-                    onClick={() => setCurrentPage(pageNum)}
-                  >
-                    {pageNum}
-                  </button>
-                );
-              })}
-            </div>
-            <button 
-              className="page-btn" 
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              disabled={currentPage === totalPages}
-            >
-              Next <ChevronRight size={12} />
-            </button>
-          </div>
-        )}
-
-        {/* Footer */}
-        <div className="logs-footer">
-          <p>SIEM Integration | 90-day Retention | Real-time Monitoring | IP Uptime Tracking</p>
-        </div>
-      </div>
-
+const columns=[["time","Timestamp"],["id","Record ID"],["eventId","Event ID"],["device","Endpoint"],["platform","OS"],["source","Source"],["user","User"],["ip","Source IP"],["title","Event description"],["severity","Severity"],["analysis","Analysis status"]];
+const defaults=columns.slice(0,9).map(x=>x[0]);
+const ranges={"1h":1,"24h":24,"7d":168,"30d":720};
+const fmt=v=>v==null||v===""?"—":String(v);
+const stamp=v=>Date.parse(v);
+const date=v=>Number.isFinite(stamp(v))?new Date(v).toLocaleString():"—";
+const empty={events:[],alerts:[],incidents:[],devices:[],anomalies:[],indicators:[]};
+const initial={q:"",platform:"all",source:"all",device:"all",severity:"all",analysis:"all",range:"24h"};
+const key="intelsoc-security-events-view-v1";
+function normalize(data){
+ const dev=new Map(data.devices.map(x=>[x.id||x.device_id,x]));
+ const alerts=new Map(data.alerts.map(x=>[x.id||x.alert_id,x]));
+ const findings=new Map(data.anomalies.map(x=>[x.event||x.event_id,x]));
+ return data.events.map(e=>{
+  const raw=e.raw_event??e.raw_log??null,id=e.id||e.event_id,deviceId=e.deviceId||e.device_id,endpoint=dev.get(deviceId);
+  const alert=alerts.get(e.alert||e.alert_id);
+  const anomaly=findings.get(id);
+  const platform=e.platform||endpoint?.platform||"Unknown";
+  return {...e,id,eventId:e.eventId??raw?.EventID??raw?.event_id??e.event_type??e.type,device:e.device||e.hostname||endpoint?.name||endpoint?.hostname||"—",deviceId,platform:platform.toLowerCase()==="windows"?"Windows":platform.toLowerCase()==="linux"?"Linux":platform,time:e.time||e.timestamp,source:e.source,user:e.user??raw?.TargetUserName,ip:e.ip??e.src_ip,title:e.title||e.message||e.event_type,severity:e.severity||alert?.severity||"Unclassified",analysis:alert?"Flagged":e.analysis_status||"Unknown",alertRecord:alert,anomaly,raw,normalized:e.normalized||{schema_version:e.schema_version??null,event_id:id,device_id:deviceId??null,timestamp:e.time||e.timestamp,source:e.source,hostname:e.device||e.hostname,event_type:e.type||e.event_type,src_ip:e.ip==="—"?null:e.ip??e.src_ip??null,message:e.message??e.title}};
+ });
+}
+export default function Logs(){
+ const location=useLocation(),navigate=useNavigate();
+ const [filter,setFilter]=useState(()=>({...initial,q:new URLSearchParams(location.search).get("q")||""}));
+ const [data,setData]=useState(empty),[loading,setLoading]=useState(true),[error,setError]=useState(""),[revision,setRevision]=useState(0),[now,setNow]=useState(Date.now());
+ const [visible,setVisible]=useState(defaults),[showColumns,setShowColumns]=useState(false),[sort,setSort]=useState({key:"time",dir:-1}),[page,setPage]=useState(1),[size,setSize]=useState(12);
+ const [selected,setSelected]=useState(null),[tab,setTab]=useState("Overview"),[notice,setNotice]=useState("");
+ const trigger=useRef(null),closeRef=useRef(null);
+ const refresh=()=>setRevision(v=>v+1);
+ useEffect(()=>{let alive=true;setLoading(true);setError("");loadDashboard().then(v=>{if(alive){setData(v);setNow(Date.now())}}).catch(e=>{if(alive){setData(empty);setError(e.message)}}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[revision]);
+ useEffect(()=>{const id=setInterval(refresh,30000);return()=>clearInterval(id)},[]);
+ useEffect(()=>{setFilter(f=>({...f,q:new URLSearchParams(location.search).get("q")||""}));setPage(1)},[location.search]);
+ const logs=useMemo(()=>normalize(data),[data]);
+ const start=now-ranges[filter.range]*3600000;
+ const period=logs.filter(e=>stamp(e.time)>=start&&stamp(e.time)<=now);
+ const counts=[period.length,period.filter(e=>e.platform==="Windows").length,period.filter(e=>e.platform==="Linux").length,period.filter(e=>e.analysis==="Flagged").length];
+ const filtered=period.filter(e=>[["platform",filter.platform],["source",filter.source],["device",filter.device],["severity",filter.severity],["analysis",filter.analysis]].every(([k,v])=>v==="all"||e[k]===v)&&columns.some(([k])=>fmt(e[k]).toLowerCase().includes(filter.q.trim().toLowerCase())));
+ const ordered=[...filtered].sort((a,b)=>(sort.key==="time"?stamp(a.time)-stamp(b.time):fmt(a[sort.key]).localeCompare(fmt(b[sort.key]),undefined,{numeric:true}))*sort.dir);
+ const totalPages=Math.max(1,Math.ceil(ordered.length/size)),currentPage=Math.min(page,totalPages),rows=ordered.slice((currentPage-1)*size,currentPage*size);
+ const activeColumns=columns.filter(([k])=>visible.includes(k));
+ const bins=Array.from({length:12},(_,i)=>{const from=start+i*(now-start)/12,to=start+(i+1)*(now-start)/12;return {label:new Date(from).toLocaleString("en-GB",filter.range==="1h"||filter.range==="24h"?{hour:"2-digit",minute:"2-digit"}:{day:"2-digit",month:"short",hour:"2-digit"}),interval:date(from)+" – "+date(to),count:filtered.filter(e=>stamp(e.time)>=from&&(i===11?stamp(e.time)<=to:stamp(e.time)<to)).length}});
+ const change=(k,v)=>{setFilter(f=>({...f,[k]:v}));setPage(1)};
+ const reset=()=>{setFilter(initial);setVisible(defaults);setSort({key:"time",dir:-1});setSize(12);setPage(1);setNotice("")};
+ const kpi=i=>{setFilter(f=>({...f,platform:i===1?"Windows":i===2?"Linux":"all",analysis:i===3?"Flagged":"all"}));setPage(1)};
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify({filter,visible,sort,size}));setNotice("View saved.")}catch{setNotice("Unable to save view.")}};
+ const restore=()=>{try{const v=JSON.parse(localStorage.getItem(key));if(!v){setNotice("No saved view.");return}setFilter({...initial,...v.filter,range:ranges[v.filter?.range]?v.filter.range:"24h"});setVisible(columns.map(x=>x[0]).filter(k=>v.visible?.includes(k)).length?v.visible:defaults);setSort(columns.some(x=>x[0]===v.sort?.key)?v.sort:{key:"time",dir:-1});setSize([10,12,25,50].includes(v.size)?v.size:12);setPage(1);setNotice("View restored.")}catch{setNotice("Unable to restore view.")}};
+ function exportRows(format){const records=ordered.map(e=>Object.fromEntries(activeColumns.map(([k])=>[k,e[k]??null])));const csv=v=>'"'+fmt(v).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';const content=format==="json"?JSON.stringify(records,null,2):[activeColumns.map(x=>csv(x[1])).join(","),...records.map(e=>activeColumns.map(([k])=>csv(e[k])).join(","))].join("\n");const url=URL.createObjectURL(new Blob([content],{type:format==="json"?"application/json":"text/csv"}));const a=document.createElement("a");a.href=url;a.download="intelsoc-security-events."+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice("Exported "+records.length+" records.")};
+ const open=(e,el)=>{trigger.current=el;setSelected(e);setTab("Overview");setNotice("")};
+ const close=()=>{setSelected(null);trigger.current?.focus()};
+ useEffect(()=>{if(!selected)return;closeRef.current?.focus();const handler=e=>{if(e.key==="Escape"){setSelected(null);trigger.current?.focus()}if(e.key==="Tab"){const nodes=Array.from(document.querySelectorAll(".event-drawer button:not(:disabled),.event-drawer [tabindex='0']"));if(nodes.length){const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}};document.addEventListener("keydown",handler);return()=>document.removeEventListener("keydown",handler)},[selected]);
+ const go=(p,id,q)=>navigate(p+"?"+new URLSearchParams({...id?{id}:{},...q?{q}:{}}).toString());
+ const detail=selected&&logs.find(e=>e.id===selected.id)||selected;
+ const relatedIncident=detail&&data.incidents.find(x=>x.id===detail.alertRecord?.incident||x.incident_id===detail.alertRecord?.incident_id||x.alerts?.includes(detail.alertRecord?.id));
+ const details=items=><dl className="event-fields">{items.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{fmt(value)}</dd></div>)}</dl>;
+ const copy=async v=>{try{await navigator.clipboard.writeText(JSON.stringify(v,null,2));setNotice("JSON copied.")}catch{setNotice("Clipboard unavailable; select the JSON manually.")}};
+ const options=(k,label)=><select aria-label={label} className="filter-select" value={filter[k]} onChange={e=>change(k,e.target.value)}><option value="all">All {label}</option>{[...new Set(logs.map(e=>e[k]).filter(Boolean))].sort().map(v=><option key={v}>{v}</option>)}</select>;
+ const cell=(e,k)=>k==="time"?<div className="timestamp-cell">{Number.isFinite(stamp(e.time))?new Date(e.time).toLocaleTimeString():"—"}<div className="timestamp-date">{Number.isFinite(stamp(e.time))?new Date(e.time).toLocaleDateString():""}</div></div>:k==="id"||k==="ip"?<code className="ip-code">{fmt(e[k])}</code>:k==="platform"||k==="source"?<span className={"category-tag "+(e[k]==="Linux"?"linux-tag":"")}>{fmt(e[k])}</span>:k==="severity"||k==="analysis"?<span className={"status-code "+(e[k]==="Flagged"||["High","Critical"].includes(e[k])?"warning":"")}>{fmt(e[k])}</span>:fmt(e[k]);
+ return <div className="logs-container"><div className="logs-main">
+ <div className="logs-header"><div><h1 className="logs-title">SECURITY EVENTS</h1><p className="logs-subtitle">Windows & Linux Security Telemetry Monitoring</p></div><div className="header-actions"><button className="export-btn" onClick={()=>exportRows("csv")}><Download size={12}/> Export</button><button className="refresh-btn" onClick={refresh} disabled={loading}><RefreshCw size={12}/> Refresh</button></div></div>
+ {data.preview&&<p className="logs-subtitle event-notice">Local workspace · backend not connected</p>}
+ {error&&<p role="alert" className="event-notice">{error} <button className="refresh-btn" onClick={refresh}>Retry</button></p>}
+ <div className="stats-row">{[[Database,"Total Events",""],[Monitor,"Windows Events",""],[Terminal,"Linux Events","info"],[ShieldAlert,"Flagged Events","warning"]].map(([Icon,label,tone],i)=><button key={label} type="button" className={"stat-mini "+tone} onClick={()=>kpi(i)}><span className="stat-mini-icon"><Icon size={20} strokeWidth={1.5}/></span><div><div className="stat-mini-value">{error||loading&&!data.events.length?"—":counts[i].toLocaleString()}</div><div className="stat-mini-label">{label}</div></div></button>)}</div>
+ <section className="event-volume-card"><div className="event-chart-head"><h3>EVENT VOLUME</h3><span className="category-tag" title={data.preview?"Local record refresh":"Source status"}>{error?"UNAVAILABLE":"LIVE"}</span></div><div style={{height:190,width:"100%"}}><ResponsiveContainer width="100%" height="100%"><AreaChart data={bins} margin={{top:8,right:15,left:0,bottom:0}}><defs><linearGradient id="events-volume-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#00D1FF" stopOpacity={.28}/><stop offset="100%" stopColor="#00D1FF" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#263743" strokeDasharray="3 3" vertical={false}/><XAxis dataKey="label" tick={{fontSize:10}} stroke="#8494a5"/><YAxis allowDecimals={false} domain={[0,"auto"]} tick={{fontSize:10}} stroke="#8494a5" width={32}/><Tooltip cursor={{stroke:"#64748b",strokeDasharray:"3 3"}} content={({active,payload})=>active&&payload?.length?<div className="event-tooltip"><strong>{payload[0].payload.interval}</strong><div>{payload[0].value} events</div></div>:null}/><Area type="monotone" dataKey="count" stroke="#00D1FF" strokeWidth={2} fill="url(#events-volume-fill)" dot={{r:3,fill:"#00D1FF"}} activeDot={{r:6,stroke:"#fff"}}/></AreaChart></ResponsiveContainer></div><div className="event-chart-foot"><span>Peak: {Math.max(0,...bins.map(x=>x.count))} events</span><span>Total: {filtered.length.toLocaleString()} events</span></div></section>
+ <div className="filters-bar"><div className="search-box"><span className="search-icon"><Search size={14}/></span><input aria-label="Search security events" placeholder="Search records, IP, hostname or user..." value={filter.q} onChange={e=>change("q",e.target.value)}/></div>{options("platform","OS")}{options("source","Sources")}{options("device","Endpoints")}{options("severity","Severities")}{options("analysis","Analysis states")}<select aria-label="Time range" className="filter-select" value={filter.range} onChange={e=>change("range",e.target.value)}>{Object.keys(ranges).map(v=><option key={v}>{v}</option>)}</select></div>
+ <div className="event-table-tools"><button className="export-btn" onClick={()=>setShowColumns(v=>!v)} aria-expanded={showColumns}><Columns3 size={12}/> Columns</button><button className="export-btn" onClick={()=>exportRows("csv")}>CSV</button><button className="export-btn" onClick={()=>exportRows("json")}>JSON</button><button className="export-btn" onClick={save}><Check size={12}/> Save view</button><button className="export-btn" onClick={restore}><RotateCcw size={12}/> Restore</button><button className="export-btn" onClick={reset}>Reset</button><span className="filter-results">{filtered.length} records</span></div>
+ {showColumns&&<div className="event-column-picker">{columns.map(([k,label])=><label key={k}><input type="checkbox" checked={visible.includes(k)} disabled={visible.length===1&&visible.includes(k)} onChange={()=>setVisible(v=>v.includes(k)?v.filter(x=>x!==k):[...v,k])}/>{label}</label>)}</div>}
+ {notice&&!detail&&<p role="status" className="event-notice">{notice}</p>}
+ <div className="table-wrapper">{loading&&!data.events.length?<div className="loading-state"><RefreshCw size={28} className="loading-spinner"/>Loading events...</div>:<table className="logs-table"><thead><tr>{activeColumns.map(([k,label])=><th key={k} aria-sort={sort.key===k?(sort.dir===1?"ascending":"descending"):"none"}><button className="event-sort" onClick={()=>{setSort(s=>({key:k,dir:s.key===k?-s.dir:1}));setPage(1)}}>{label}{sort.key===k?(sort.dir===1?" ↑":" ↓"):""}</button></th>)}<th>View</th></tr></thead><tbody>{rows.length?rows.map(e=><tr key={e.id} className="log-row" onClick={ev=>open(e,ev.currentTarget.querySelector("button"))}>{activeColumns.map(([k])=><td key={k}>{cell(e,k)}</td>)}<td><button className="event-view" title="View event" aria-label={"View "+e.id} onClick={ev=>{ev.stopPropagation();open(e,ev.currentTarget)}}><Eye size={15}/></button></td></tr>):<tr><td colSpan={activeColumns.length+1} className="event-empty">{error?"Event data unavailable":"No events match the current filters."}</td></tr>}</tbody></table>}</div>
+ <div className="pagination event-pagination"><span className="filter-results">Showing {ordered.length?(currentPage-1)*size+1:0}–{Math.min(currentPage*size,ordered.length)} of {ordered.length}</span><select aria-label="Rows per page" className="filter-select" value={size} onChange={e=>{setSize(Number(e.target.value));setPage(1)}}>{[10,12,25,50].map(v=><option key={v}>{v}</option>)}</select><button className="page-btn" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)}><ChevronLeft size={12}/> Prev</button><div className="page-numbers">{Array.from({length:Math.min(5,totalPages)},(_,i)=>Math.min(Math.max(1,currentPage-2),Math.max(1,totalPages-4))+i).map(v=><button key={v} className={"page-num "+(v===currentPage?"active":"")} onClick={()=>setPage(v)}>{v}</button>)}</div><button className="page-btn" disabled={currentPage===totalPages} onClick={()=>setPage(currentPage+1)}>Next <ChevronRight size={12}/></button></div>
+ <div className="logs-footer">SIEM Integration | Windows & Linux Telemetry | Security Event Investigation</div>
+ </div>
+ {detail&&<div className="event-overlay" onClick={close}><aside className="event-drawer" role="dialog" aria-modal="true" aria-label="Event investigation" onClick={e=>e.stopPropagation()}><header className="event-drawer-head"><div><h2>{detail.title}</h2><p className="logs-subtitle">{detail.id} · {detail.device}</p></div><button ref={closeRef} className="event-view" aria-label="Close event details" onClick={close}><X size={20}/></button></header><div className="event-tabs" role="tablist">{["Overview","Normalized fields","Raw log","Related activity","AI analysis"].map(t=><button role="tab" aria-selected={tab===t} key={t} className={tab===t?"active":""} onClick={()=>{setTab(t);setNotice("")}}>{t}</button>)}</div><div className="event-drawer-body" role="tabpanel">
+ {tab==="Overview"&&details([["Record ID",detail.id],["Event ID",detail.eventId],["Endpoint",detail.device],["OS",detail.platform],["Source",detail.source],["User",detail.user],["Source IP",detail.ip],["Message",detail.message||detail.title],["Timestamp",date(detail.time)],["Severity",detail.severity],["Analysis status",detail.analysis]])}
+ {tab==="Normalized fields"&&<><pre>{JSON.stringify(detail.normalized,null,2)}</pre><button className="export-btn" onClick={()=>copy(detail.normalized)}><Copy size={12}/> Copy JSON</button></>}
+ {tab==="Raw log"&&(detail.raw!=null?<><pre>{JSON.stringify(detail.raw,null,2)}</pre><button className="export-btn" onClick={()=>copy(detail.raw)}><Copy size={12}/> Copy raw log</button></>:<p className="event-empty">Original raw log is not available for this record.</p>)}
+ {tab==="Related activity"&&<>{details([["Linked alert",detail.alertRecord?.id||detail.alertRecord?.alert_id],["Related incident",relatedIncident?.id||relatedIncident?.incident_id],["Endpoint",detail.device],["Source IP",detail.ip]])}<div className="event-related">{detail.alertRecord&&<button className="export-btn" onClick={()=>go("/alerts",detail.alertRecord.id||detail.alertRecord.alert_id,detail.alertRecord.title)}>Open alert</button>}{relatedIncident&&<button className="export-btn" onClick={()=>go("/incidents",relatedIncident.id||relatedIncident.incident_id)}>Open incident</button>}{detail.deviceId&&<button className="export-btn" onClick={()=>go("/endpoints",detail.deviceId)}>Endpoint profile</button>}{detail.ip&&detail.ip!=="—"&&<button className="export-btn" onClick={()=>go("/threat-intel",null,detail.ip)}>Threat intelligence</button>}</div></>}
+ {tab==="AI analysis"&&<><h3>LAnoBERT</h3>{detail.anomaly?<>{details([["Finding",detail.anomaly.id],["Anomaly score",detail.anomaly.score],["Score reference",0.8],["Classification",Number(detail.anomaly.score)>=.8?"High score":"Below reference"],["Recorded status",detail.anomaly.status]])}{data.preview&&<p className="logs-subtitle">Local illustrative model finding.</p>}<button className="export-btn" onClick={()=>go("/anomalies",detail.anomaly.id)}>View AI finding</button></>:<p className="event-empty">No AI analysis result available for this event.</p>}</>}
+ {notice&&<p role="status" className="event-notice">{notice}</p>}</div></aside></div>}
       <style>{`
   * {
     margin: 0;
@@ -1018,6 +641,54 @@ export default function Logs() {
       flex-direction: column;
     }
   }
+
+  .logs-main {min-width:0;}
+  .logs-main .stats-row {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));}
+  .logs-main .stat-mini {text-align:left;cursor:pointer;min-width:0;}
+  .logs-main .stat-mini-icon {flex-shrink:0;}
+  .logs-main .filters-bar {flex-direction:row;align-items:center;gap:10px;margin-top:18px;margin-bottom:12px;}
+  .logs-main .search-box {min-width:200px;}
+  .logs-main .filter-select {max-width:190px;}
+  .logs-main .event-volume-card {background:linear-gradient(145deg,rgba(18,24,31,.48),rgba(12,18,24,.45));border:1px solid hsl(220 14% 18%);border-radius:12px;padding:18px;transition:all .3s;}
+  .logs-main .event-volume-card:hover {border-color:hsla(187,94%,43%,.3);box-shadow:0 8px 32px rgba(0,0,0,.3);}
+  .event-chart-head,.event-chart-foot {display:flex;align-items:center;justify-content:space-between;gap:12px;font:11px 'SF Mono',monospace;color:var(--soc-muted,#8998a8);}
+  .event-chart-head h3 {font-size:12px;letter-spacing:.7px;}
+  .event-chart-foot {margin-top:8px;}
+  .event-tooltip {background:var(--soc-input,#111827);border:1px solid #00d1ff;color:var(--soc-text,#fff);border-radius:8px;padding:10px;font-size:11px;}
+  .event-tooltip strong {color:var(--soc-accent,#00d1ff);}
+  .event-table-tools,.event-column-picker,.event-related {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;}
+  .event-column-picker {padding:12px;border:1px solid var(--soc-border,#29343e);border-radius:10px;}
+  .event-column-picker label {display:flex;align-items:center;gap:5px;font-size:11px;}
+  .event-sort {border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-transform:inherit;text-align:left;}
+  .logs-main .logs-table {min-width:940px;}
+  .logs-main .log-row {cursor:pointer;}
+  .logs-main .logs-table td {overflow-wrap:anywhere;}
+  .logs-main .category-tag.linux-tag {color:#a78bfa;background:#a78bfa15;}
+  .event-view {display:inline-flex;align-items:center;justify-content:center;background:transparent;color:var(--soc-accent,#00d4ff);border:1px solid #00d4ff25;border-radius:7px;padding:6px;cursor:pointer;}
+  .event-view:hover {background:#00d4ff15;}
+  .event-empty {text-align:center;padding:28px!important;color:var(--soc-muted,#8998a8);font-size:12px;}
+  .event-notice {margin:8px 0 14px;color:var(--soc-muted,#8998a8);font-size:11px;}
+  .logs-main .event-pagination {justify-content:flex-end;margin-top:16px;flex-wrap:wrap;}
+  .logs-main .event-pagination .filter-results {margin:0 auto 0 0;}
+  .event-overlay {position:fixed;inset:0;background:#0008;z-index:10000;display:flex;justify-content:flex-end;}
+  .event-drawer {width:min(620px,100vw);height:100%;background:#0d151e;color:var(--soc-text,#dbe7ff);border-left:1px solid var(--soc-border,#29343e);box-shadow:-12px 0 40px #0005;display:flex;flex-direction:column;animation:events-slide .24s ease-out;}
+  @keyframes events-slide {from{transform:translateX(100%)}to{transform:translateX(0)}}
+  .event-drawer-head {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:24px;}
+  .event-drawer-head h2 {font-size:20px;font-weight:650;}
+  .event-tabs {display:flex;gap:10px;overflow-x:auto;padding:0 20px;border-bottom:1px solid var(--soc-border,#29343e);}
+  .event-tabs button {background:none;border:0;border-bottom:2px solid transparent;color:var(--soc-muted,#8998a8);white-space:nowrap;font-size:11px;padding:12px 4px;cursor:pointer;}
+  .event-tabs button.active {color:var(--soc-accent,#00d4ff);border-bottom-color:var(--soc-accent,#00d4ff);}
+  .event-drawer-body {flex:1;overflow:auto;padding:20px 24px;}
+  .event-fields > div {display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.7fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--soc-border,#29343e);font-size:12px;}
+  .event-fields dt {color:var(--soc-muted,#8998a8);}
+  .event-fields dd {margin:0;text-align:right;overflow-wrap:anywhere;}
+  .event-drawer-body pre {background:var(--soc-input,#080e15);border:1px solid var(--soc-border,#29343e);border-radius:8px;padding:16px;margin-bottom:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;}
+  .event-related {margin-top:18px;}
+  .app-layout[data-soc-theme="light"] .event-drawer {background:#f4f8fa;}
+  .app-layout[data-soc-theme="light"] .logs-main .stat-mini-value {color:var(--soc-text);}
+  .app-layout[data-soc-theme="light"] .logs-main .event-volume-card {background:var(--soc-surface);}
+  @media(max-width:750px){.logs-main .stats-row {grid-template-columns:repeat(2,minmax(0,1fr));}.logs-main .filters-bar {align-items:stretch;}.event-drawer-head,.event-drawer-body {padding:16px;}}
+  @media(prefers-reduced-motion:reduce){.event-drawer{animation:none;}}
 `}</style>
     </div>
   );

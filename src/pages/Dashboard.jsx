@@ -1072,7 +1072,11 @@ export default function Dashboard() {
   .dashboard-main .stat-icon {flex-shrink:0;}
   .dashboard-main .stat-trend {flex-shrink:0;white-space:nowrap;padding:2px 5px;}
   .dashboard-main .stat-trend.neutral {background:#8494a215;color:var(--soc-muted,#8494a2);}
-  .dashboard-main .stat-label {overflow-wrap:normal;}
+  .dashboard-main .stat-label {overflow-wrap:anywhere;white-space:normal;display:block;}
+  .dashboard-main .stat-card {display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;row-gap:3px;align-items:center;}
+  .dashboard-main .stat-card .stat-icon {grid-row:1 / 3;}
+  .dashboard-main .stat-card .stat-info {display:block;grid-column:2;grid-row:1;}
+  .dashboard-main .stat-card .stat-trend {grid-column:2;grid-row:2;justify-self:start;max-width:100%;}
   .dashboard-main .ai-summary-card {display:flex;flex-direction:column;min-width:0;}
   .dashboard-main .ai-insights {flex:1;display:grid;grid-template-rows:repeat(4,minmax(58px,1fr));gap:0;}
   .dashboard-main .ai-insights .insight-item {align-items:center;gap:10px;padding:12px 0;}
