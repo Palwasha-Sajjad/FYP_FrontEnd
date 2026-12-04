@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "response-tabs-sync-v2",
+  "revision": "reports-workspace-v3",
   "files": {
     "README.md": "845faeb1b45b97bf38fbf80681dfe8d331384ac1",
     "eslint.config.js": "4fa125da29e01fa85529cfa06a83a7c0ce240d55",
@@ -45,7 +45,7 @@
     "src/pages/Dashboard.jsx": "79772bc872d96a3930a6af1baec8f492793f8312",
     "src/pages/Login.jsx": "eafea849280a22eaafe72fda3bfc7db4b7fce91e",
     "src/pages/Logs.jsx": "0fd18cd8729af99b7cb800c6e3859873cb4fa90f",
-    "src/pages/Reports.jsx": "81e9e1c1e137aac406d3a02492fac3f0d050e740",
+    "src/pages/Reports.jsx": "3d595fdff4ceb50c30320f75953a549f95f0f0c7",
     "src/pages/Settings.jsx": "86f3496de5a07887448b99b437e83d72a483abdd",
     "src/pages/SocWorkspace.jsx": "63bdc34c819d6641fdda4160ec096752fac744f4",
     "src/pages/ThreatIntel.jsx": "8430ce43ccc452b0d15fd88a46fb7bc18d77615f",
