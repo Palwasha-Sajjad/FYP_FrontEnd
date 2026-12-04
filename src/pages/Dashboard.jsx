@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
+import { loadDashboard, aggregateDashboard } from "../services/dashboardService";
 import {
   TrendingUp,
   AlertTriangle,
@@ -28,144 +30,32 @@ import {
 } from "recharts";
 
 export default function Dashboard() {
-  const threatLabels = [
-    "00:00",
-    "04:00",
-    "08:00",
-    "12:00",
-    "16:00",
-    "20:00",
-    "Now",
-  ];
-  const [selectedTimeRange, setSelectedTimeRange] = useState("24h");
-  const [lastThreatSync, setLastThreatSync] = useState(new Date());
-  const [threatActivity, setThreatActivity] = useState([
-    42, 38, 29, 24, 31, 58, 112, 145, 98, 87, 104, 92,
-  ]);
-  const [tooltip, setTooltip] = useState({
-    visible: false,
-    x: 0,
-    y: 0,
-    label: "",
-    value: 0,
-  });
-
-  // ── FIXED: donutTooltip now stores item + index directly ──
-  const [donutTooltip, setDonutTooltip] = useState(null);
-
-  const [severityTooltip, setSeverityTooltip] = useState({
-    visible: false,
-    x: 0,
-    y: 0,
-    severity: "",
-    count: 0,
-    percentage: 0,
-  });
-
-
-  const [stats, setStats] = useState({
-    totalLogs: 0,
-    alerts: 0,
-    highRisk: 0,
-    blockedIPs: 0,
-    avgResponseTime: 0,
-    activeIncidents: 0,
-  });
-  const [recentAlerts, setRecentAlerts] = useState([]);
-  const [topAttackers, setTopAttackers] = useState([]);
-
-  // Remediation trend data
-  const remediationDates = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "June",
-  ];
-  const casesOpened = [12, 25, 38, 24, 30, 18];
-  const casesClosed = [8, 20, 32, 36, 25, 24];
-
-  // Format remediation data for Recharts
-  const remediationChartData = remediationDates.map((date, index) => ({
-    date,
-    opened: casesOpened[index],
-    closed: casesClosed[index],
-  }));
-
-  // Live Statistics - Traffic Type data (Malicious vs Benign) - CONVERTED FOR RECHARTS
-  const trafficDays = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ];
-  const maliciousTraffic = [380, 150, 350, 460, 100, 240, 160];
-  const benignTraffic = [280, 80, 260, 270, 180, 420, 120];
-  
-  // Format data for Recharts
-  const trafficChartData = trafficDays.map((day, index) => ({
-    day,
-    malicious: maliciousTraffic[index],
-    benign: benignTraffic[index],
-  }));
-
-  // Incident Count by Severity - Last 30 days data
-  const severityDays = ["Week 1", "Week 2", "Week 3", "Week 4"];
-  const severityData = {
-    low: [28, 32, 30, 35],
-    medium: [62, 58, 70, 65],
-    high: [38, 42, 40, 45],
-  };
-
-  // Calculate totals for donut chart
-  const severityTotals = {
-    low: severityData.low.reduce((a, b) => a + b, 0),
-    medium: severityData.medium.reduce((a, b) => a + b, 0),
-    high: severityData.high.reduce((a, b) => a + b, 0),
-  };
-
-  const totalIncidents = Object.values(severityTotals).reduce(
-    (a, b) => a + b,
-    0,
-  );
-
-  const severityDonutData = [
-    {
-      type: "Low",
-      count: severityTotals.low,
-      percentage: Math.round((severityTotals.low / totalIncidents) * 100),
-      color: "#44aa44",
-    },
-    {
-      type: "Medium",
-      count: severityTotals.medium,
-      percentage: Math.round((severityTotals.medium / totalIncidents) * 100),
-      color: "#ffcc00",
-    },
-    {
-      type: "High",
-      count: severityTotals.high,
-      percentage: Math.round((severityTotals.high / totalIncidents) * 100),
-      color: "#ff8800",
-    },
-  ];
-
-  // Threat distribution data (Brute Force, Port Scan, Malware, DDoS, Other)
-  const threatTypes = [
-    { type: "Brute Force", count: 342, percentage: 32 },
-    { type: "Port Scan", count: 267, percentage: 25 },
-    { type: "Malware", count: 189, percentage: 18 },
-    { type: "DDoS", count: 98, percentage: 9 },
-    { type: "Other", count: 168, percentage: 16 },
-  ];
-
-  const maxThreatPoint = Math.max(...threatActivity, 1);
-  const donutColors = ["#1aff9c", "#ff6b35", "#ff4444", "#44aa44", "#c084fc"];
-
+  const navigate=useNavigate();
+  const [selectedTimeRange,setSelectedTimeRange]=useState("24h");
+  const [lastThreatSync,setLastThreatSync]=useState(null);
+  const [data,setData]=useState(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [revision,setRevision]=useState(0);
+  const [donutTooltip,setDonutTooltip]=useState(null);
+  const [severityTooltip,setSeverityTooltip]=useState({visible:false});
+  const refresh=()=>setRevision(v=>v+1);
+  useEffect(()=>{let alive=true;setLoading(true);setError("");loadDashboard().then(v=>{if(alive){setData(v);setLastThreatSync(new Date())}}).catch(e=>{if(alive){setData(null);setError(e.message)}}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[revision]);
+  useEffect(()=>{const id=setInterval(refresh,30000);return()=>clearInterval(id)},[]);
+  useEffect(()=>{setDonutTooltip(null);setSeverityTooltip({visible:false})},[selectedTimeRange,revision]);
+  const empty={events:[],alerts:[],incidents:[],devices:[],indicators:[],responses:[],anomalies:[]};
+  const summary=useMemo(()=>aggregateDashboard(data||empty,selectedTimeRange,lastThreatSync?.getTime()||Date.now()),[data,selectedTimeRange,lastThreatSync]);
+  const {stats,recentAlerts,topAttackers,threatTypes,severityDonutData,totalIncidents,funnel}=summary;
+  const threatActivity=summary.activity.map(x=>x.value);
+  const remediationChartData=summary.remediation;
+  const casesOpened=remediationChartData.map(x=>x.opened),casesClosed=remediationChartData.map(x=>x.closed);
+  const trafficChartData=summary.traffic,maliciousTraffic=trafficChartData.map(x=>x.malicious),benignTraffic=trafficChartData.map(x=>x.benign);
+  const donutColors=["#1aff9c","#ff6b35","#ff4444","#44aa44","#c084fc"];
+  const sum=a=>a.reduce((n,x)=>n+x,0);
+  const pct=(a,b)=>b?Math.round(a/b*100):0;
+  const display=v=>data?v:"—";
+  const go=(path,q)=>navigate(path+(q?"?"+new URLSearchParams(q).toString():""));
+  const activate=(fn)=>({role:"button",tabIndex:0,onClick:fn,onKeyDown:e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fn()}}});
   // Custom tooltip for traffic chart
   const CustomTrafficTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
@@ -209,7 +99,7 @@ export default function Dashboard() {
           <div style={{ color: "#00D1FF", fontWeight: 600, marginBottom: "5px" }}>{label}</div>
           {filteredPayload.map((entry, index) => (
             <div key={index} style={{ color: entry.color, marginTop: "3px" }}>
-              {entry.dataKey === 'opened' ? '📋 Opened' : '✅ Closed'}: {entry.value}
+              {entry.dataKey === 'opened' ? 'Succeeded' : 'Failed'}: {entry.value}
             </div>
           ))}
         </div>
@@ -221,77 +111,6 @@ export default function Dashboard() {
   // Custom Y-axis tick formatter
   const formatYAxis = (value) => {
     return `${value}`;
-  };
-
-  // Initialize dashboard with static dummy data - NO DATABASE CONNECTION
-  useEffect(() => {
-    // Static dummy data that will always be displayed
-    const dummySummary = {
-      total_logs: 12458,
-      total_alerts: 342,
-      high_risk_alerts: 89,
-      blocked_assets: 156,
-      avg_risk_score: 42,
-      active_incidents: 12,
-    };
-    
-    const dummyRecentAlerts = [
-      { alert_id: 1, severity: "High", title: "Multiple Failed Login Attempts", source_ip: "192.168.1.100", detected_at: new Date().toISOString(), status: "Investigating", risk_score: 85 },
-      { alert_id: 2, severity: "Critical", title: "SQL Injection Attempt", source_ip: "45.33.22.11", detected_at: new Date(Date.now() - 3600000).toISOString(), status: "Active", risk_score: 95 },
-      { alert_id: 3, severity: "Medium", title: "Unusual Outbound Traffic", source_ip: "10.0.0.45", detected_at: new Date(Date.now() - 7200000).toISOString(), status: "Monitoring", risk_score: 65 },
-      { alert_id: 4, severity: "Low", title: "Port Scan Detected", source_ip: "88.77.66.55", detected_at: new Date(Date.now() - 10800000).toISOString(), status: "Resolved", risk_score: 30 },
-      { alert_id: 5, severity: "High", title: "Malware Signature Match", source_ip: "203.0.113.42", detected_at: new Date(Date.now() - 14400000).toISOString(), status: "Active", risk_score: 88 },
-    ];
-    
-    const dummyTopIPs = [
-      { ip: "185.142.53.12", country: "Russia", city: "Moscow", latitude: 55.7558, longitude: 37.6173, attempts: 1247, blocked: false },
-      { ip: "103.102.44.23", country: "China", city: "Beijing", latitude: 39.9042, longitude: 116.4074, attempts: 892, blocked: true },
-      { ip: "45.33.22.11", country: "United States", city: "New York", latitude: 40.7128, longitude: -74.006, attempts: 567, blocked: false },
-      { ip: "87.250.224.10", country: "Germany", city: "Berlin", latitude: 52.52, longitude: 13.405, attempts: 434, blocked: false },
-      { ip: "185.130.5.253", country: "France", city: "Paris", latitude: 48.8566, longitude: 2.3522, attempts: 321, blocked: true },
-    ];
-
-    // Set all states with static dummy data
-    setStats({
-      totalLogs: dummySummary.total_logs,
-      alerts: dummySummary.total_alerts,
-      highRisk: dummySummary.high_risk_alerts,
-      blockedIPs: dummySummary.blocked_assets,
-      avgResponseTime: dummySummary.avg_risk_score,
-      activeIncidents: dummySummary.active_incidents,
-    });
-    
-    setRecentAlerts(dummyRecentAlerts);
-    
-    setTopAttackers(dummyTopIPs.map((ipRow) => ({
-      ip: ipRow.ip, 
-      country: ipRow.country, 
-      city: ipRow.city,
-      lat: Number(ipRow.latitude || 0), 
-      lng: Number(ipRow.longitude || 0),
-      attempts: Number(ipRow.attempts || 0), 
-      blocked: ipRow.blocked || false,
-      severity: Number(ipRow.attempts || 0) > 800 ? "critical" : Number(ipRow.attempts || 0) > 500 ? "high" : "medium",
-    })));
-    
-    // Keep the static threat activity
-    setThreatActivity([42, 38, 29, 24, 31, 58, 112, 145, 98, 87, 104, 92]);
-    
-  }, []); // Empty dependency array - runs only once on mount
-
-  useEffect(() => {
-    const autoRefreshInterval = setInterval(() => refreshThreatActivity(), 18000);
-    return () => clearInterval(autoRefreshInterval);
-  }, []);
-
-  const refreshThreatActivity = () => {
-    setThreatActivity((prev) => {
-      const next = [...prev];
-      const drift = Math.floor(Math.random() * 9) - 4;
-      next[next.length - 1] = Math.max(18, next[next.length - 1] + drift);
-      return next;
-    });
-    setLastThreatSync(new Date());
   };
 
   const getSeverityColor = (severity) => {
@@ -315,30 +134,9 @@ export default function Dashboard() {
     return styles[status] || styles.Monitoring;
   };
 
-  const timeLabels = ["00:00", "02:00", "04:00", "06:00", "08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:00"];
-  
-  const peakValue = Math.max(...threatActivity);
-  const peakIndex = threatActivity.indexOf(peakValue);
-  const peakLabel = timeLabels[Math.min(peakIndex, timeLabels.length - 1)];
-  const lowValue = Math.min(...threatActivity);
-  const lowIndex = threatActivity.indexOf(lowValue);
-  const lowLabel = timeLabels[Math.min(lowIndex, timeLabels.length - 1)];
-
-  const getTimeLabelForIndex = (index) => {
-    const totalPoints = threatActivity.length;
-    const step = (threatLabels.length - 1) / (totalPoints - 1);
-    const labelIndex = Math.round(index * step);
-    return threatLabels[Math.min(labelIndex, threatLabels.length - 1)];
-  };
-
-  const handleMouseMove = (e, index, value) => {
-    const svgRect = e.target.closest("svg").getBoundingClientRect();
-    setTooltip({ visible: true, x: e.clientX - svgRect.left + 10, y: e.clientY - svgRect.top - 30, label: getTimeLabelForIndex(index), value });
-  };
-  const handleMouseLeave = () => setTooltip({ visible: false, x: 0, y: 0, label: "", value: 0 });
-
-  const handleSeverityLeave = () => setSeverityTooltip({ visible: false, x: 0, y: 0, severity: "", count: 0, percentage: 0 });
-
+  const peakValue=Math.max(0,...threatActivity),lowValue=Math.min(...threatActivity);
+  const peakLabel=summary.labels[threatActivity.indexOf(peakValue)],lowLabel=summary.labels[threatActivity.indexOf(lowValue)];
+  const handleSeverityLeave=()=>setSeverityTooltip({visible:false});
   return (
     <div className="dashboard-container">
       <div className="dashboard-main">
@@ -360,13 +158,13 @@ export default function Dashboard() {
           </div>
           <div className="header-actions">
             <div className="time-range-selector">
-              {["24h", "7d", "30d"].map((range) => (
+              {["1h", "24h", "7d", "30d"].map((range) => (
                 <button key={range} className={`time-btn ${selectedTimeRange === range ? "active" : ""}`} onClick={() => setSelectedTimeRange(range)}>
                   {range}
                 </button>
               ))}
             </div>
-            <button className="refresh-btn" onClick={() => window.location.reload()}>
+            <button className="refresh-btn" onClick={refresh} disabled={loading}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M23 4v6h-6M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
               </svg>
@@ -375,46 +173,43 @@ export default function Dashboard() {
           </div>
         </div>
 
+        {error && <p role="alert" className="dashboard-subtitle">{error} <button className="refresh-btn" onClick={refresh}>Retry</button></p>}
+        {loading && !data && <p role="status" className="dashboard-subtitle">Loading security statistics…</p>}
+        {data?.preview && <p className="dashboard-subtitle">Local workspace · backend not connected</p>}
         {/* ROW 1: Stats Grid */}
         <div className="stats-grid">
           {[
-            { icon: <BarChart3 size={20} strokeWidth={1.5} />, value: stats.totalLogs.toLocaleString(), label: "Logs Processed", trend: "up", delta: "↑12%" },
-            { icon: <AlertTriangle size={20} strokeWidth={1.5} />, value: stats.alerts, label: "Active Alerts", trend: "up", delta: "↑8%" },
-            { icon: <ShieldAlert size={20} strokeWidth={1.5} />, value: stats.highRisk, label: "High Risk", trend: "down", delta: "↓3%" },
-            { icon: <Shield size={20} strokeWidth={1.5} />, value: stats.blockedIPs, label: "IPs Blocked", trend: "up", delta: "↑5%" },
-            { icon: <Clock size={20} strokeWidth={1.5} />, value: `${stats.avgResponseTime}s`, label: "Response Time", trend: "down", delta: "↓0.3s" },
-            { icon: <Activity size={20} strokeWidth={1.5} />, value: stats.activeIncidents, label: "Incidents", trend: "up", delta: "↑2" },
+            { icon: <BarChart3 size={20} strokeWidth={1.5} />, value: display(stats.totalLogs.toLocaleString()), label: "Security Events", path:"/logs" },
+            { icon: <AlertTriangle size={20} strokeWidth={1.5} />, value: display(stats.alerts), label: "Active Alerts", path:"/alerts" },
+            { icon: <ShieldAlert size={20} strokeWidth={1.5} />, value: display(stats.highRisk), label: "High-Risk Alerts", path:"/risk" },
+            { icon: <Shield size={20} strokeWidth={1.5} />, value: display(stats.blockedIPs), label: "Successful Responses", path:"/actions" },
+            { icon: <Clock size={20} strokeWidth={1.5} />, value: display(stats.avgResponseTime), label: "Online Endpoints", path:"/endpoints" },
+            { icon: <Activity size={20} strokeWidth={1.5} />, value: display(stats.activeIncidents), label: "Active Incidents", path:"/incidents" },
           ].map((s, i) => (
-            <div key={i} className="stat-card">
+            <div key={i} className="stat-card" {...activate(()=>go(s.path))}>
               <div className="stat-icon">{s.icon}</div>
               <div className="stat-info">
                 <span className="stat-value">{s.value}</span>
                 <span className="stat-label">{s.label}</span>
               </div>
-              <div className={`stat-trend ${s.trend}`}>{s.delta}</div>
+              
             </div>
           ))}
         </div>
 
         {/* ROW 2: Threat Activity + Alert Funnel */}
-        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "16px", marginBottom: "20px" }}>
+        <div className="dashboard-pair" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "16px", marginBottom: "20px" }}>
 
           {/* Threat Activity Chart - RECHARTS VERSION */}
           <div className="chart-card">
             <div className="chart-header">
               <h3>THREAT ACTIVITY</h3>
-              <span className="chart-badge pulse">LIVE</span>
+              <span className="chart-badge">{data?.preview?"LOCAL":data?"UPDATED":"UNAVAILABLE"}</span>
             </div>
             <div style={{ height: "200px", width: "100%", marginLeft: "-12px" }}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
-                  data={threatActivity.map((value, index) => {
-                    const timeLabels = ["00:00", "02:00", "04:00", "06:00", "08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:00"];
-                    return {
-                      time: timeLabels[index],
-                      value: value,
-                    };
-                  })}
+                  data={summary.activity}
                   margin={{ top: 5, right: 5, left: 0, bottom: 0 }}
                 >
                   <defs>
@@ -435,8 +230,7 @@ export default function Dashboard() {
                   <YAxis 
                     stroke="#6b7280"
                     tick={{ fontSize: 11, fontFamily: 'SF Mono, monospace' }}
-                    domain={[0, 120]}
-                    ticks={[0, 20, 40, 60, 80, 100, 120]}
+                    domain={[0, "auto"]}
                     axisLine={{ stroke: '#1f2937' }}
                     tickLine={false}
                     width={35}
@@ -489,11 +283,11 @@ export default function Dashboard() {
             <div className="threat-stats">
               <div className="threat-stat">
                 <span className="stat-label">Peak:</span>
-                <span className="stat-value-sm">{peakValue} events at {peakLabel}</span>
+                <span className="stat-value-sm">{display(peakValue)} events at {peakLabel}</span>
               </div>
               <div className="threat-stat">
                 <span className="stat-label">Low:</span>
-                <span className="stat-value-sm">{lowValue} events at {lowLabel}</span>
+                <span className="stat-value-sm">{display(lowValue)} events at {lowLabel}</span>
               </div>
             </div>
           </div>
@@ -515,29 +309,73 @@ export default function Dashboard() {
                     <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
                   </filter>
                 </defs>
-                <polygon points="120,52 560,52 470,178 210,178" fill="url(#funnel-fill)" opacity="0.95" className="funnel-stage" />
+                <polygon points="120,52 560,52 470,178 210,178" fill="url(#funnel-fill)" opacity="0.95" className="funnel-stage" {...activate(()=>go("/alerts"))}><title>{display(funnel[0])}</title></polygon>
                 <ellipse cx="340" cy="52" rx="220" ry="18" fill="none" stroke="#00D1FF" strokeWidth="2.5" filter="url(#glow1)" opacity="0.7" />
                 <ellipse cx="340" cy="52" rx="220" ry="18" fill="none" stroke="#00D1FF" strokeWidth="0.8" opacity="0.5" />
                 <ellipse cx="340" cy="178" rx="130" ry="13" fill="none" stroke="#15e085" strokeWidth="2" filter="url(#glow1)" opacity="0.55" />
                 <ellipse cx="340" cy="178" rx="130" ry="13" fill="none" stroke="#15e085" strokeWidth="0.7" opacity="0.45" />
-                <text x="340" y="100" textAnchor="middle" fontFamily="monospace" fontSize="28" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">45,000</text>
-                <text x="340" y="125" textAnchor="middle" fontFamily="monospace" fontSize="20" fill="var(--soc-funnel-muted, #8ab8a8)">Alerts Processed</text>
-                <polygon points="210,195 470,195 412,295 268,295" fill="url(#funnel-fill)" opacity="0.95" className="funnel-stage" />
+                <text x="340" y="100" textAnchor="middle" fontFamily="monospace" fontSize="28" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">{display(funnel[0])}</text>
+                <text x="340" y="125" textAnchor="middle" fontFamily="monospace" fontSize="20" fill="var(--soc-funnel-muted, #8ab8a8)">Alerts Generated</text>
+                <polygon points="210,195 470,195 412,295 268,295" fill="url(#funnel-fill)" opacity="0.95" className="funnel-stage" {...activate(()=>go("/alerts"))}><title>{display(funnel[1])}</title></polygon>
                 <ellipse cx="340" cy="295" rx="72" ry="10" fill="none" stroke="#10b865" strokeWidth="2" filter="url(#glow1)" opacity="0.45" />
                 <ellipse cx="340" cy="295" rx="72" ry="10" fill="none" stroke="#10b865" strokeWidth="0.7" opacity="0.4" />
-                <text x="340" y="235" textAnchor="middle" fontFamily="monospace" fontSize="30" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">650</text>
-                <text x="340" y="260" textAnchor="middle" fontFamily="monospace" fontSize="20" fill="var(--soc-funnel-muted, #8ab8a8)">Alerts Prioritised</text>
-                <polygon points="268,310 412,310 384,385 296,385" fill="url(#funnel-fill)" opacity="0.95" className="funnel-stage" />
+                <text x="340" y="235" textAnchor="middle" fontFamily="monospace" fontSize="30" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">{display(funnel[1])}</text>
+                <text x="340" y="260" textAnchor="middle" fontFamily="monospace" fontSize="20" fill="var(--soc-funnel-muted, #8ab8a8)">High / Critical Alerts</text>
+                <polygon points="268,310 412,310 384,385 296,385" fill="url(#funnel-fill)" opacity="0.95" className="funnel-stage" {...activate(()=>go("/incidents"))}><title>{display(funnel[2])}</title></polygon>
                 <ellipse cx="340" cy="385" rx="44" ry="9" fill="none" stroke="#0d9050" strokeWidth="2" filter="url(#glow1)" opacity="0.4" />
                 <ellipse cx="340" cy="385" rx="44" ry="9" fill="none" stroke="#0d9050" strokeWidth="0.6" opacity="0.4" />
-                <text x="340" y="340" textAnchor="middle" fontFamily="monospace" fontSize="27" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">150</text>
-                <text x="340" y="362" textAnchor="middle" fontFamily="monospace" fontSize="18" fill="var(--soc-funnel-muted, #8ab8a8)">Cases Created</text>
-                <polygon points="296,390 384,390 360,435 320,435" fill="url(#funnel-fill)" opacity="0.9" className="funnel-stage" />
+                <text x="340" y="340" textAnchor="middle" fontFamily="monospace" fontSize="27" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">{display(funnel[2])}</text>
+                <text x="340" y="362" textAnchor="middle" fontFamily="monospace" fontSize="18" fill="var(--soc-funnel-muted, #8ab8a8)">Incidents Created</text>
+                <polygon points="296,390 384,390 360,435 320,435" fill="url(#funnel-fill)" opacity="0.9" className="funnel-stage" {...activate(()=>go("/incidents"))}><title>{display(funnel[3])}</title></polygon>
                 <ellipse cx="340" cy="435" rx="20" ry="6" fill="none" stroke="#0d9050" strokeWidth="1.5" filter="url(#glow1)" opacity="0.35" />
-                <text x="340" y="410" textAnchor="middle" fontFamily="monospace" fontSize="20" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">50</text>
-                <text x="340" y="428" textAnchor="middle" fontFamily="monospace" fontSize="18" fill="var(--soc-funnel-muted, #8ab8a8)">Cases Resolved</text>
+                <text x="340" y="410" textAnchor="middle" fontFamily="monospace" fontSize="20" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">{display(funnel[3])}</text>
+                <text x="340" y="428" textAnchor="middle" fontFamily="monospace" fontSize="18" fill="var(--soc-funnel-muted, #8ab8a8)">Incidents Resolved</text>
               </svg>
             </div>
+          </div>
+        </div>
+
+        {/* ROW 7: Recent Alerts Table */}
+        <div className="table-card">
+          <div className="table-header">
+            <h3>RECENT ALERTS</h3>
+            <button className="view-all-btn" onClick={()=>go("/alerts")}>View All →</button>
+          </div>
+          <div className="table-wrapper">
+            <table className="alerts-table">
+              <thead>
+                <tr>
+                  <th>Severity</th><th>Type</th><th>Endpoint</th><th>Source</th><th>Time</th><th>Status</th><th>Risk</th><th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentAlerts.map((alert) => {
+                  const riskScore = alert.risk_score==null?null:Math.max(0,Math.min(100,Number(alert.risk_score)));
+                  return (
+                    <tr key={alert.alert_id}>
+                      <td>
+                        <span className="severity-badge" style={{ background: getSeverityColor(alert.severity || "medium") + "20", color: getSeverityColor(alert.severity || "medium") }}>
+                          {alert.severity || "unknown"}
+                        </span>
+                      </td>
+                      <td>{alert.title || "Alert"}</td><td>{alert.device||alert.hostname||"—"}</td>
+                      <td><code>{alert.source_ip || "--"}</code></td>
+                      <td>{alert.detected_at ? new Date(alert.detected_at).toLocaleString() : "--"}</td>
+                      <td>
+                        <span className="status-badge" style={getStatusBadge(alert.status)}>{alert.status || "open"}</span>
+                      </td>
+                      <td>
+                        <div className="risk-score">
+                          <div className="risk-bar" style={{ width: `${riskScore??0}%`, background: riskScore > 80 ? "#FF3B3B" : riskScore > 60 ? "#FF9800" : "#00E676" }}></div>
+                          <span>{riskScore??"—"}</span>
+                        </div>
+                      </td>
+                      <td><button className="action-btn" onClick={()=>go("/alerts",{id:alert.alert_id,q:alert.title})}>View</button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -564,7 +402,7 @@ export default function Dashboard() {
                       <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
                         <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#1e1e2e" strokeWidth={strokeWidth} />
                         {threatTypes.map((item, idx) => {
-                          const dash = (item.count / total) * circumference;
+                          const dash = total ? (item.count / total) * circumference : 0;
                           const offset = cumulativeOffset;
                           cumulativeOffset += dash;
                           const isHovered = donutTooltip?.index === idx;
@@ -575,7 +413,7 @@ export default function Dashboard() {
                               fill="none"
                               stroke={donutColors[idx % donutColors.length]}
                               strokeWidth={isHovered ? strokeWidth + 3 : strokeWidth}
-                              strokeDasharray={`${dash - 2} ${circumference}`}
+                              strokeDasharray={`${Math.max(0,dash - 2)} ${circumference}`}
                               strokeDashoffset={-offset}
                               strokeLinecap="butt"
                               style={{
@@ -589,7 +427,7 @@ export default function Dashboard() {
                                 const y = e.clientY - containerRect.top - 10;
                                 setDonutTooltip({ index: idx, item, x, y });
                               }}
-                              onMouseLeave={() => setDonutTooltip(null)}
+                              onClick={()=>go("/alerts",{q:item.type})} onMouseLeave={() => setDonutTooltip(null)}
                             />
                           );
                         })}
@@ -643,7 +481,7 @@ export default function Dashboard() {
               <div className="summary-item">
                 <span className="summary-label">Top Category:</span>
                 <span className="summary-value" style={{ color: "#ff6b35" }}>
-                  {threatTypes.sort((a, b) => b.count - a.count)[0].type}
+                  {threatTypes[0]?.type || "—"}
                 </span>
               </div>
             </div>
@@ -668,7 +506,7 @@ export default function Dashboard() {
                       <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
                         <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#1e1e2e" strokeWidth={strokeWidth} />
                         {severityDonutData.map((item, idx) => {
-                          const dash = (item.count / total) * circumference;
+                          const dash = total ? (item.count / total) * circumference : 0;
                           const offset = cumulativeOffset;
                           cumulativeOffset += dash;
                           const isHovered = severityTooltip?.visible && severityTooltip?.severity === item.type;
@@ -676,16 +514,16 @@ export default function Dashboard() {
                             <circle key={idx} cx={size / 2} cy={size / 2} r={radius} fill="none"
                               stroke={item.color}
                               strokeWidth={isHovered ? strokeWidth + 3 : strokeWidth}
-                              strokeDasharray={`${dash - 2} ${circumference}`}
+                              strokeDasharray={`${Math.max(0,dash - 2)} ${circumference}`}
                               strokeDashoffset={-offset} strokeLinecap="butt"
                               style={{ cursor: "pointer", transition: "stroke-width 0.2s ease, opacity 0.2s ease", opacity: severityTooltip?.visible && !isHovered ? 0.4 : 1 }}
                               onMouseEnter={(e) => {
-                                const containerRect = e.target.closest(".severity-card").getBoundingClientRect();
+                                const containerRect = e.target.closest("svg").parentElement.getBoundingClientRect();
                                 const x = e.clientX - containerRect.left + 15;
                                 const y = e.clientY - containerRect.top - 40;
                                 setSeverityTooltip({ visible: true, x, y, severity: item.type, count: item.count, percentage: item.percentage });
                               }}
-                              onMouseLeave={handleSeverityLeave} />
+                              onClick={()=>go("/incidents",{q:item.type})} onMouseLeave={handleSeverityLeave} />
                           );
                         })}
                       </svg>
@@ -725,10 +563,10 @@ export default function Dashboard() {
           {/* Remediation Trend Chart - RECHARTS VERSION */}
           <div className="remediation-card">
             <div className="chart-header">
-              <h3>REMEDIATION TREND</h3>
+              <h3>RESPONSE EXECUTION TREND</h3>
               <div className="remediation-legend">
-                <span><span className="legend-line opened"></span> Case Opened</span>
-                <span><span className="legend-line closed"></span> Case Closed</span>
+                <span><span className="legend-line opened"></span> Succeeded</span>
+                <span><span className="legend-line closed"></span> Failed</span>
               </div>
             </div>
             <div className="remediation-chart-container" style={{ height: "170px", width: "100%", marginLeft: "-12px" }}>
@@ -759,8 +597,7 @@ export default function Dashboard() {
                   <YAxis 
                     stroke="#6b7280"
                     tick={{ fontSize: 11, fontFamily: 'SF Mono, monospace' }}
-                    domain={[0, 40]}
-                    ticks={[0, 10, 20, 30, 40]}
+                    domain={[0, "auto"]}
                     axisLine={{ stroke: '#1f2937' }}
                     tickLine={false}
                     width={30}
@@ -775,7 +612,7 @@ export default function Dashboard() {
                     dataKey="opened" 
                     fill="url(#openedGradientRecharts)"
                     stroke="none"
-                    name="Case Opened"
+                    name="Succeeded"
                     hide={false}
                   />
                   <Area 
@@ -783,7 +620,7 @@ export default function Dashboard() {
                     dataKey="closed" 
                     fill="url(#closedGradientRecharts)"
                     stroke="none"
-                    name="Case Closed"
+                    name="Failed"
                     hide={false}
                   />
                   <Line 
@@ -793,7 +630,7 @@ export default function Dashboard() {
                     strokeWidth={2}
                     dot={{ r: 4, fill: "#00D1FF", strokeWidth: 0 }}
                     activeDot={{ r: 6, fill: "#00D1FF", strokeWidth: 2, stroke: "#fff" }}
-                    name="Case Opened"
+                    name="Succeeded"
                   />
                   <Line 
                     type="monotone" 
@@ -802,7 +639,7 @@ export default function Dashboard() {
                     strokeWidth={2}
                     dot={{ r: 4, fill: "#FFC107", strokeWidth: 0 }}
                     activeDot={{ r: 6, fill: "#FFC107", strokeWidth: 2, stroke: "#fff" }}
-                    name="Case Closed"
+                    name="Failed"
                   />
                 </ComposedChart>
               </ResponsiveContainer>
@@ -810,17 +647,17 @@ export default function Dashboard() {
             
             <div className="remediation-summary">
               <div className="summary-item">
-                <span className="summary-label">Total Opened:</span>
+                <span className="summary-label">Succeeded:</span>
                 <span className="summary-value">{casesOpened.reduce((a, b) => a + b, 0)}</span>
               </div>
               <div className="summary-item">
-                <span className="summary-label">Total Closed:</span>
+                <span className="summary-label">Failed:</span>
                 <span className="summary-value">{casesClosed.reduce((a, b) => a + b, 0)}</span>
               </div>
               <div className="summary-item">
-                <span className="summary-label">Closure Rate:</span>
+                <span className="summary-label">Success rate:</span>
                 <span className="summary-value">
-                  {Math.round((casesClosed.reduce((a, b) => a + b, 0) / casesOpened.reduce((a, b) => a + b, 0)) * 100)}%
+                  {pct(sum(casesOpened),sum(casesOpened)+sum(casesClosed)+sum(remediationChartData.map(x=>x.unknown)))}%
                 </span>
               </div>
             </div>
@@ -828,15 +665,15 @@ export default function Dashboard() {
         </div>
 
         {/* ROW 5: Live Traffic + AI Intelligence */}
-        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "16px", marginBottom: "20px" }}>
+        <div className="dashboard-pair" style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "16px", marginBottom: "20px" }}>
 
           {/* Live Statistics - Traffic Type Chart USING RECHARTS - FIXED Y-AXIS */}
           <div className="traffic-card">
             <div className="chart-header">
               <h3>LIVE STATISTICS</h3>
               <div className="traffic-legend">
-                <span><span className="legend-bar malicious"></span> Malicious Traffic</span>
-                <span><span className="legend-bar benign"></span> Benign Traffic</span>
+                <span><span className="legend-bar malicious"></span> Flagged Events</span>
+                <span><span className="legend-bar benign"></span> Other Events</span>
               </div>
             </div>
             <div className="traffic-chart-container" style={{ height: "300px", width: "100%" }}>
@@ -854,8 +691,7 @@ export default function Dashboard() {
                   <YAxis 
                     stroke="#6b7280"
                     tick={{ fontSize: 12, fontFamily: 'SF Mono, monospace' }}
-                    domain={[0, 900]}
-                    ticks={[0, 100, 300, 500, 700, 900]}
+                    domain={[0, "auto"]}
                     tickFormatter={formatYAxis}
                   />
                   <Tooltip content={<CustomTrafficTooltip />} />
@@ -863,14 +699,14 @@ export default function Dashboard() {
                   <Bar 
                     dataKey="malicious" 
                     fill="#B91C1C" 
-                    name="Malicious"
+                    name="Flagged"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={40}
                   />
                   <Bar 
                     dataKey="benign" 
                     fill="#15803D" 
-                    name="Benign"
+                    name="Other"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={40}
                   />
@@ -879,24 +715,24 @@ export default function Dashboard() {
             </div>
             <div className="traffic-summary">
               <div className="summary-item">
-                <span className="summary-label">Total Malicious:</span>
+                <span className="summary-label">Flagged events:</span>
                 <span className="summary-value malicious">{maliciousTraffic.reduce((a, b) => a + b, 0)}</span>
               </div>
               <div className="summary-item">
-                <span className="summary-label">Total Benign:</span>
+                <span className="summary-label">Other events:</span>
                 <span className="summary-value benign">{benignTraffic.reduce((a, b) => a + b, 0)}</span>
               </div>
               <div className="summary-item">
-                <span className="summary-label">Malicious %:</span>
+                <span className="summary-label">Flagged %:</span>
                 <span className="summary-value">
-                  {Math.round((maliciousTraffic.reduce((a, b) => a + b, 0) / (maliciousTraffic.reduce((a, b) => a + b, 0) + benignTraffic.reduce((a, b) => a + b, 0))) * 100)}%
+                  {pct(sum(maliciousTraffic),sum(maliciousTraffic)+sum(benignTraffic))}%
                 </span>
               </div>
             </div>
           </div>
 
           {/* AI Intelligence */}
-          <div className="ai-summary-card">
+          <div className="ai-summary-card" {...activate(()=>go("/anomalies"))}>
             <div className="card-header">
               <h3>AI INTELLIGENCE</h3>
               <span className="badge green">DEEP LEARNING</span>
@@ -908,7 +744,7 @@ export default function Dashboard() {
                     <circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" />
                   </svg>
                 </div>
-                <div><strong>Anomaly Detected</strong><p>Unusual pattern from 185.142.53.12</p></div>
+                <div><strong>Anomaly Detected</strong><p>{display(summary.anomalies.length)} anomaly findings</p></div>
               </div>
               <div className="insight-item">
                 <div className="insight-icon">
@@ -916,7 +752,7 @@ export default function Dashboard() {
                     <path d="M2 12h4M22 12h-4M12 2v4M12 22v-4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83" />
                   </svg>
                 </div>
-                <div><strong>Threat Correlation</strong><p>IP flagged as known C2 server</p></div>
+                <div><strong>Threat Correlation</strong><p>{display(summary.anomalies.filter(a=>a.score>=0.8).length)} scores ≥ 0.8</p></div>
               </div>
               <div className="insight-item">
                 <div className="insight-icon">
@@ -924,69 +760,25 @@ export default function Dashboard() {
                     <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83" /><circle cx="12" cy="12" r="3" />
                   </svg>
                 </div>
-                <div><strong>Risk Score</strong><p>Security posture: 84/100</p></div>
+                <div><strong>Risk Score</strong><p>Mean anomaly score: {summary.anomalies.length?(sum(summary.anomalies.map(a=>Number(a.score)||0))/summary.anomalies.length).toFixed(2):"—"}</p></div>
               </div>
             </div>
-          </div>
-        </div>
-
-        {/* ROW 7: Recent Alerts Table */}
-        <div className="table-card">
-          <div className="table-header">
-            <h3>RECENT ALERTS</h3>
-            <button className="view-all-btn">View All →</button>
-          </div>
-          <div className="table-wrapper">
-            <table className="alerts-table">
-              <thead>
-                <tr>
-                  <th>Severity</th><th>Type</th><th>Source</th><th>Time</th><th>Status</th><th>Risk</th><th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentAlerts.map((alert) => {
-                  const riskScore = Math.min(100, Number(alert.risk_score || 50));
-                  return (
-                    <tr key={alert.alert_id}>
-                      <td>
-                        <span className="severity-badge" style={{ background: getSeverityColor(alert.severity || "medium") + "20", color: getSeverityColor(alert.severity || "medium") }}>
-                          {alert.severity || "unknown"}
-                        </span>
-                      </td>
-                      <td>{alert.title || "Alert"}</td>
-                      <td><code>{alert.source_ip || "--"}</code></td>
-                      <td>{alert.detected_at ? new Date(alert.detected_at).toLocaleString() : "--"}</td>
-                      <td>
-                        <span className="status-badge" style={getStatusBadge(alert.status)}>{alert.status || "open"}</span>
-                      </td>
-                      <td>
-                        <div className="risk-score">
-                          <div className="risk-bar" style={{ width: `${riskScore}%`, background: riskScore > 80 ? "#FF3B3B" : riskScore > 60 ? "#FF9800" : "#00E676" }}></div>
-                          <span>{riskScore}</span>
-                        </div>
-                      </td>
-                      <td><button className="action-btn">View</button></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
           </div>
         </div>
 
         {/* ROW 8: Top Attackers */}
         <div className="attackers-card" style={{ marginBottom: "20px" }}>
           <div className="card-header">
-            <h3>TOP ATTACKERS</h3>
-            <span className="badge green">LIVE</span>
+            <h3>TOP THREAT SOURCES</h3>
+            <span className="badge green">BY ALERT COUNT</span>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "16px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "16px" }}>
             {topAttackers.slice(0, 5).map((attacker, index) => {
               const maxAttacks = topAttackers[0]?.attempts || 1;
               const barWidth = (attacker.attempts / maxAttacks) * 100;
               const severityColor = attacker.attempts > 2000 ? "#EF4444" : attacker.attempts > 1500 ? "#F59E0B" : "#3B82F6";
               return (
-                <div key={attacker.ip} className="attacker-item-wrapper">
+                <div key={attacker.ip} className="attacker-item-wrapper" {...activate(()=>go("/threat-intel",{q:attacker.ip}))}>
                   <div className="attacker-item">
                     <div className="attacker-info">
                       <div className="attacker-icon" style={{ backgroundColor: `${severityColor}22` }}>
@@ -1006,7 +798,7 @@ export default function Dashboard() {
                         </div>
                         <div className="attacker-meta" style={{ flexDirection: "column", gap: "3px" }}>
                           <span className="attacker-type">{attacker.country || "Unknown"}</span>
-                          <span className="attacker-lastseen">Last seen: Just now</span>
+                          <span className="attacker-lastseen">Last seen: {attacker.last?new Date(attacker.last).toLocaleString():"—"}</span>
                         </div>
                       </div>
                     </div>
@@ -1023,7 +815,7 @@ export default function Dashboard() {
 
         {/* Footer */}
         <div className="dashboard-footer">
-          <p>Last updated: {new Date().toLocaleString()} | SOC v2.0</p>
+          <p>Last updated: {lastThreatSync?.toLocaleString()||"—"} | SOC v2.0</p>
         </div>
       </div>
 
@@ -1268,6 +1060,11 @@ export default function Dashboard() {
   .attacker-item-wrapper:nth-child(4) { animation-delay: 0.2s; }
   .attacker-item-wrapper:nth-child(5) { animation-delay: 0.25s; }
 
+  .dashboard-main .table-card {margin-bottom:20px;}
+  .dashboard-main [role="button"] {cursor:pointer;}
+  .dashboard-main [role="button"]:focus-visible {outline:2px solid #00d1ff;outline-offset:3px;}
+  .dashboard-main .dashboard-pair > * {min-width:0;}
+  @media (max-width: 900px) {.dashboard-main .dashboard-pair {grid-template-columns:1fr!important;}}
   @media (max-width: 1200px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } .three-col-grid { grid-template-columns: 1fr; } }
   @media (max-width: 900px) { .two-col-grid, .bottom-row { grid-template-columns: 1fr; } .dashboard-main { padding: 16px; } }
   @media (max-width: 600px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } .dashboard-header { flex-direction: column; align-items: flex-start; } }
