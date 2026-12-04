@@ -66,3 +66,40 @@
 .soc-workspace .ws-detail dl { align-items:start; }
 .soc-workspace .ws-detail form textarea { min-height:80px; width:min(100%,480px); }
 @media(max-width:760px){.soc-workspace { padding:12px 8px; }.soc-workspace .ws-toolbar input { max-width:100%; }}
+
+/* Original SOC glass surfaces: leave the ambient grid visible. */
+.app-layout { --soc-glass:rgba(255,255,255,.025); --soc-glass-hover:rgba(5,8,12,.42); --soc-control:rgba(10,15,20,.25); }
+.app-layout[data-soc-theme="light"] { --soc-glass:rgba(255,255,255,.24); --soc-glass-hover:rgba(255,255,255,.65); --soc-control:rgba(255,255,255,.46); }
+.app-layout .soc-workspace .ws-card,.app-layout .soc-workspace .ws-metric { background:var(--soc-glass)!important; border:1px solid var(--soc-border); box-shadow:none; }
+.app-layout .soc-workspace .ws-card:hover,.app-layout .soc-workspace .ws-metric:hover { background:var(--soc-glass-hover)!important; border-color:rgba(0,188,212,.35); }
+.app-layout .soc-workspace :is(button,input,select) { background:var(--soc-control)!important; border-radius:999px; }
+.app-layout .soc-workspace .ws-active { border-color:var(--soc-accent); color:var(--soc-accent); }
+.soc-workspace .ws-metric { display:flex; align-items:center; gap:12px; padding:14px 12px; border-radius:12px; min-width:0; }
+.soc-workspace .ws-metric-icon { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:12px; color:var(--soc-accent); background:rgba(0,190,220,.09); }
+.soc-workspace .ws-metric strong { display:block; font-size:20px; color:var(--soc-text); line-height:1.25; }
+.soc-workspace .ws-metric small { font-size:9px; text-transform:uppercase; letter-spacing:.5px; color:var(--soc-muted); font-family:monospace; }
+.soc-workspace .ws-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.soc-workspace .ws-head p { margin:6px 0 0; }
+.soc-workspace .ws-chart { margin:0 0 16px; min-width:0; }
+.soc-workspace .ws-chart h3 { font-family:monospace!important; color:var(--soc-muted); font-size:14px!important; text-transform:uppercase; margin:0 0 12px; }
+.soc-workspace .ws-donut { display:flex; align-items:center; gap:24px; flex-wrap:wrap; }
+.soc-workspace .ws-donut svg { width:150px; height:150px; }
+.soc-workspace .ws-legend { display:grid; gap:10px; flex:1; min-width:120px; }
+.soc-workspace .ws-legend button { display:flex; align-items:center; gap:8px; text-align:left; border:0; background:transparent!important; padding:4px; }
+.soc-workspace .ws-legend i { width:18px; height:3px; border-radius:2px; flex:none; }
+.soc-workspace .ws-legend b { margin-left:auto; color:var(--soc-accent); }
+.soc-workspace .ws-table tbody tr:hover { background:var(--soc-glass-hover); }
+.soc-workspace .ws-table th { font-family:monospace; text-transform:uppercase; font-size:10px; letter-spacing:.5px; }
+.soc-workspace .ws-board { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+.soc-workspace .ws-board button { display:block; width:100%; text-align:left; border-radius:10px; margin:8px 0; }
+.soc-workspace .ws-board button span { display:block; margin-top:6px; color:var(--soc-muted); }
+.soc-workspace .ws-detail { scroll-margin-top:84px; }
+.soc-workspace .ws-detail .ws-toolbar { margin:8px 0; }
+.soc-workspace .ws-toolbar input { flex:1; min-width:120px; }
+.soc-workspace .ws-detail textarea { border-radius:10px; }
+.app-layout[data-soc-theme="light"] .page-content :is([class$="-card"],[class$="-panel"],.stat-mini,.history-table-wrapper,.active-scans-container) { background:var(--soc-glass)!important; }
+.app-layout[data-soc-theme="light"] .page-content :is([class$="-card"],[class$="-panel"],.stat-mini):hover { background:var(--soc-glass-hover)!important; }
+.app-layout[data-soc-theme="light"] .page-content :is(.modal-content,.chart-tooltip,.modal-header,.modal-footer) { background:#f5fafc!important; }
+.app-layout[data-soc-theme="light"] .page-content :is(.recharts-cartesian-grid line,.recharts-polar-grid line) { stroke:#bfd5df; }
+.app-layout[data-soc-theme="light"] .page-content :is(.table-row,.log-row,.notification-item,.setting-group,.settings-section,.settings-tabs) { color:var(--soc-text); }
+@media(max-width:700px){.soc-workspace .ws-stats {grid-template-columns:repeat(2,minmax(0,1fr));}.soc-workspace .ws-donut{gap:12px;}}
