@@ -11,7 +11,6 @@ import {
   Target,
   Zap,
   Eye,
-  MapPin,
 } from "lucide-react";
 import {
   BarChart,
@@ -39,7 +38,6 @@ export default function Dashboard() {
     "Now",
   ];
   const [selectedTimeRange, setSelectedTimeRange] = useState("24h");
-  const [mapLoaded, setMapLoaded] = useState(false);
   const [lastThreatSync, setLastThreatSync] = useState(new Date());
   const [threatActivity, setThreatActivity] = useState([
     42, 38, 29, 24, 31, 58, 112, 145, 98, 87, 104, 92,
@@ -64,10 +62,6 @@ export default function Dashboard() {
     percentage: 0,
   });
 
-  const mapRef = useRef(null);
-  const mapInstanceRef = useRef(null);
-  const markersRef = useRef([]);
-  const intervalsRef = useRef([]);
 
   const [stats, setStats] = useState({
     totalLogs: 0,
@@ -285,33 +279,6 @@ export default function Dashboard() {
     
   }, []); // Empty dependency array - runs only once on mount
 
-  // Load Google Maps
-  useEffect(() => {
-    const GOOGLE_MAPS_API_KEY = "AIzaSyDaxRZRfcbRt_SEGHzaOSIP81_paOJDKTI";
-    if (!window.google) {
-      window.initMap = () => setMapLoaded(true);
-      const script = document.createElement("script");
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&callback=initMap`;
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-    } else {
-      setMapLoaded(true);
-    }
-    return () => {
-      intervalsRef.current.forEach((interval) => clearInterval(interval));
-      intervalsRef.current = [];
-      if (markersRef.current) {
-        markersRef.current.forEach((marker) => { if (marker && marker.setMap) marker.setMap(null); });
-        markersRef.current = [];
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (mapLoaded && mapRef.current && !mapInstanceRef.current) initializeMap();
-  }, [mapLoaded]);
-
   useEffect(() => {
     const autoRefreshInterval = setInterval(() => refreshThreatActivity(), 18000);
     return () => clearInterval(autoRefreshInterval);
@@ -325,61 +292,6 @@ export default function Dashboard() {
       return next;
     });
     setLastThreatSync(new Date());
-  };
-
-  const initializeMap = () => {
-    if (!window.google || !mapRef.current) return;
-    const map = new window.google.maps.Map(mapRef.current, {
-      center: { lat: 20, lng: 0 },
-      zoom: 2,
-      styles: [
-        { elementType: "geometry", stylers: [{ color: "#0a0a0f" }] },
-        { elementType: "labels.text.fill", stylers: [{ color: "#6b7280" }] },
-        { elementType: "labels.text.stroke", stylers: [{ color: "#0a0a0f" }] },
-        { featureType: "administrative", elementType: "geometry", stylers: [{ color: "#1f2937" }] },
-        { featureType: "road", elementType: "geometry", stylers: [{ color: "#111827" }] },
-        { featureType: "water", elementType: "geometry", stylers: [{ color: "#030712" }] },
-      ],
-      disableDefaultUI: true,
-      zoomControl: true,
-      zoomControlOptions: { position: window.google.maps.ControlPosition.RIGHT_BOTTOM },
-      mapTypeControl: false,
-      streetViewControl: false,
-      fullscreenControl: false,
-    });
-    mapInstanceRef.current = map;
-
-    topAttackers.forEach((attacker) => {
-      const marker = new window.google.maps.Marker({
-        position: { lat: attacker.lat, lng: attacker.lng },
-        map,
-        icon: {
-          path: window.google.maps.SymbolPath.CIRCLE,
-          fillColor: attacker.severity === "critical" ? "#ff4444" : attacker.severity === "high" ? "#ff8800" : "#ffcc00",
-          fillOpacity: 0.9, scale: 8, strokeColor: "#ffffff", strokeWeight: 1,
-        },
-        title: `${attacker.city} - ${attacker.attempts.toLocaleString()} attacks`,
-      });
-      const infoWindow = new window.google.maps.InfoWindow({
-        content: `<div style="background:#111827;color:#e5e7eb;padding:8px 12px;border-radius:8px;border-left:3px solid ${attacker.severity === "critical" ? "#ff4444" : "#ff8800"};font-family:monospace;font-size:11px;"><strong>${attacker.city}, ${attacker.country}</strong><br/>IP: ${attacker.ip}<br/>Attacks: ${attacker.attempts.toLocaleString()}<br/>Status: ${attacker.blocked ? "Blocked ✓" : "Active"}</div>`,
-      });
-      marker.addListener("click", () => infoWindow.open(map, marker));
-
-      let scale = 14;
-      let growing = true;
-      const pulseInterval = setInterval(() => {
-        if (growing) { scale += 2; if (scale >= 22) growing = false; }
-        else { scale -= 2; if (scale <= 14) growing = true; }
-        const pulseMarker = new window.google.maps.Marker({
-          position: { lat: attacker.lat, lng: attacker.lng }, map,
-          icon: { path: window.google.maps.SymbolPath.CIRCLE, fillColor: attacker.severity === "critical" ? "#ff4444" : "#ff8800", fillOpacity: 0.25, scale, strokeColor: "transparent", strokeWeight: 0 },
-          zIndex: -1,
-        });
-        setTimeout(() => pulseMarker.setMap(null), 100);
-      }, 800);
-      intervalsRef.current.push(pulseInterval);
-      markersRef.current.push(marker);
-    });
   };
 
   const getSeverityColor = (severity) => {
@@ -596,7 +508,7 @@ export default function Dashboard() {
               <svg width="100%" viewBox="0 0 680 460" role="img" style={{ maxHeight: "380px" }}>
                 <defs>
                   <linearGradient id="funnel-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0d4a3a" /><stop offset="100%" stopColor="#061a14" />
+                    <stop offset="0%" stopColor="var(--soc-funnel-top, #0d4a3a)" /><stop offset="100%" stopColor="var(--soc-funnel-bottom, #061a14)" />
                   </linearGradient>
                   <filter id="glow1">
                     <feGaussianBlur stdDeviation="3" result="blur" />
@@ -608,22 +520,22 @@ export default function Dashboard() {
                 <ellipse cx="340" cy="52" rx="220" ry="18" fill="none" stroke="#00D1FF" strokeWidth="0.8" opacity="0.5" />
                 <ellipse cx="340" cy="178" rx="130" ry="13" fill="none" stroke="#15e085" strokeWidth="2" filter="url(#glow1)" opacity="0.55" />
                 <ellipse cx="340" cy="178" rx="130" ry="13" fill="none" stroke="#15e085" strokeWidth="0.7" opacity="0.45" />
-                <text x="340" y="100" textAnchor="middle" fontFamily="monospace" fontSize="28" fontWeight="700" fill="#e8f8f2">45,000</text>
-                <text x="340" y="125" textAnchor="middle" fontFamily="monospace" fontSize="20" fill="#8ab8a8">Alerts Processed</text>
+                <text x="340" y="100" textAnchor="middle" fontFamily="monospace" fontSize="28" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">45,000</text>
+                <text x="340" y="125" textAnchor="middle" fontFamily="monospace" fontSize="20" fill="var(--soc-funnel-muted, #8ab8a8)">Alerts Processed</text>
                 <polygon points="210,195 470,195 412,295 268,295" fill="url(#funnel-fill)" opacity="0.95" className="funnel-stage" />
                 <ellipse cx="340" cy="295" rx="72" ry="10" fill="none" stroke="#10b865" strokeWidth="2" filter="url(#glow1)" opacity="0.45" />
                 <ellipse cx="340" cy="295" rx="72" ry="10" fill="none" stroke="#10b865" strokeWidth="0.7" opacity="0.4" />
-                <text x="340" y="235" textAnchor="middle" fontFamily="monospace" fontSize="30" fontWeight="700" fill="#e8f8f2">650</text>
-                <text x="340" y="260" textAnchor="middle" fontFamily="monospace" fontSize="20" fill="#8ab8a8">Alerts Prioritised</text>
+                <text x="340" y="235" textAnchor="middle" fontFamily="monospace" fontSize="30" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">650</text>
+                <text x="340" y="260" textAnchor="middle" fontFamily="monospace" fontSize="20" fill="var(--soc-funnel-muted, #8ab8a8)">Alerts Prioritised</text>
                 <polygon points="268,310 412,310 384,385 296,385" fill="url(#funnel-fill)" opacity="0.95" className="funnel-stage" />
                 <ellipse cx="340" cy="385" rx="44" ry="9" fill="none" stroke="#0d9050" strokeWidth="2" filter="url(#glow1)" opacity="0.4" />
                 <ellipse cx="340" cy="385" rx="44" ry="9" fill="none" stroke="#0d9050" strokeWidth="0.6" opacity="0.4" />
-                <text x="340" y="340" textAnchor="middle" fontFamily="monospace" fontSize="27" fontWeight="700" fill="#e8f8f2">150</text>
-                <text x="340" y="362" textAnchor="middle" fontFamily="monospace" fontSize="18" fill="#8ab8a8">Cases Created</text>
+                <text x="340" y="340" textAnchor="middle" fontFamily="monospace" fontSize="27" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">150</text>
+                <text x="340" y="362" textAnchor="middle" fontFamily="monospace" fontSize="18" fill="var(--soc-funnel-muted, #8ab8a8)">Cases Created</text>
                 <polygon points="296,390 384,390 360,435 320,435" fill="url(#funnel-fill)" opacity="0.9" className="funnel-stage" />
                 <ellipse cx="340" cy="435" rx="20" ry="6" fill="none" stroke="#0d9050" strokeWidth="1.5" filter="url(#glow1)" opacity="0.35" />
-                <text x="340" y="410" textAnchor="middle" fontFamily="monospace" fontSize="20" fontWeight="700" fill="#e8f8f2">50</text>
-                <text x="340" y="428" textAnchor="middle" fontFamily="monospace" fontSize="18" fill="#8ab8a8">Cases Resolved</text>
+                <text x="340" y="410" textAnchor="middle" fontFamily="monospace" fontSize="20" fontWeight="700" fill="var(--soc-funnel-text, #e8f8f2)">50</text>
+                <text x="340" y="428" textAnchor="middle" fontFamily="monospace" fontSize="18" fill="var(--soc-funnel-muted, #8ab8a8)">Cases Resolved</text>
               </svg>
             </div>
           </div>
@@ -1018,29 +930,6 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* ROW 6: Global Threat Map */}
-        <div className="chart-card" style={{ marginBottom: "20px" }}>
-          <div className="chart-header">
-            <h3>GLOBAL THREAT MAP</h3>
-            <span className="chart-badge">REAL-TIME GEOLOCATION</span>
-          </div>
-          <div className="google-map-container" style={{ height: "380px" }}>
-            <div ref={mapRef} className="google-map"></div>
-            {!mapLoaded && (
-              <div className="map-loading">
-                <div className="loading-spinner"></div>
-                <span>Loading map...</span>
-              </div>
-            )}
-          </div>
-          <div className="map-stats">
-            <div className="map-stat"><span className="dot critical"></span> Critical: 2</div>
-            <div className="map-stat"><span className="dot high"></span> High: 3</div>
-            <div className="map-stat"><span className="dot medium"></span> Medium: 2</div>
-            <div className="map-stat"><span className="dot low"></span> Low: 1</div>
-          </div>
-        </div>
-
         {/* ROW 7: Recent Alerts Table */}
         <div className="table-card">
           <div className="table-header">
@@ -1311,20 +1200,6 @@ export default function Dashboard() {
   .summary-value { color: hsl(187 94% 43%); font-weight: 600; }
   .summary-value.malicious { color: hsl(0 84% 60%); }
   .summary-value.benign { color: hsl(142 71% 45%); }
-
-  /* Map */
-  .google-map-container { height: 280px; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid hsl(220 14% 18%); }
-  .google-map { width: 100%; height: 100%; }
-  .map-loading { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: hsla(220,20%,4%,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: hsl(187 94% 43%); font-size: 12px; }
-  .loading-spinner { width: 32px; height: 32px; border: 2px solid hsla(187,94%,43%,0.2); border-top-color: hsl(187 94% 43%); border-radius: 50%; animation: spin 1s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .map-stats { display: flex; gap: 20px; justify-content: center; margin-top: 14px; }
-  .map-stat { font-size: 10px; font-family: 'SF Mono', monospace; color: hsl(220 9% 60%); display: flex; align-items: center; gap: 6px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; }
-  .dot.critical { background: hsl(0 84% 60%); box-shadow: 0 0 4px hsla(0,84%,60%,0.5); }
-  .dot.high { background: hsl(0 84% 60%); }
-  .dot.medium { background: hsl(38 92% 50%); }
-  .dot.low { background: hsl(142 71% 45%); }
 
   /* Table */
   .table-card { background: linear-gradient(145deg, hsl(220 18% 8%), hsl(220 18% 6%)); border: 1px solid hsl(220 14% 18%); border-radius: 12px; padding: 18px; margin-bottom: 20px; transition: all 0.3s cubic-bezier(0.4,0,0.2,1); }

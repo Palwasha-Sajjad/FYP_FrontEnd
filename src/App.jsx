@@ -15,6 +15,8 @@ import Settings from "./pages/Settings";
 import Users from "./pages/Users";
 import useAuth from "./useAuth";
 import { ROLE } from "./auth";
+import SocWorkspace from "./pages/SocWorkspace";
+import "./soc-theme.css";
 
 function AppLayout({ children }) {
   return (
@@ -133,6 +135,7 @@ function App() {
           }
         />
 
+        {["incidents","anomalies","risk","endpoints","audit","system-health"].map(module => <Route key={module} path={"/"+module} element={<ProtectedRoute allowedRoles={[ROLE.ADMIN,ROLE.ANALYST]}><AppLayout><SocWorkspace key={module} module={module}/></AppLayout></ProtectedRoute>} />)}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
       <style>{`

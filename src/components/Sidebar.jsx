@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LayoutDashboard } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { LayoutDashboard, Layers, Brain, Gauge, Monitor, ClipboardList, Server } from "lucide-react";
+import logo from "../assets/intelsoc_logo.png";
 import {AlertTriangle} from "lucide-react";
 import useAuth from "../useAuth";
-import { ROLE, ROLE_LABELS } from "../auth";
+import { ROLE } from "../auth";
 
 export default function Sidebar() {
   const location = useLocation();
-  const navigate = useNavigate();
-  const { currentUser, logout } = useAuth();
+  const { currentUser } = useAuth();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const isCollapsed = !isExpanded;
@@ -29,24 +29,24 @@ export default function Sidebar() {
       {
         path: "/logs",
         icon: "M4 6h16M4 12h16M4 18h10",
-        label: "Logs",
-        badge: "1.2k",
+        label: "Security Events",
+
       },
       {
         path: "/alerts",
         icon: AlertTriangle,
-        label: "Testing",
-        badge: "12",
+        label: "Alerts",
+
       },
       {
         path: "/threat-intel",
         icon: "M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.66 0 3-4 3-9s-1.34-9-3-9m0 18c-1.66 0-3-4-3-9s1.34-9 3-9",
-        label: "Threat Intel",
+        label: "Threat Intelligence",
       },
       {
         path: "/actions",
         icon: "M13 10V3L4 14h7v7l9-11h-7z",
-        label: "Actions",
+        label: "Response Center",
       },
       {
         path: "/reports",
@@ -61,11 +61,27 @@ export default function Sidebar() {
       {
         path: "/users",
         icon: "M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2m20 0v-2a4 4 0 00-3-3.87m-5-9a4 4 0 11-8 0 4 4 0 018 0zm6 2a4 4 0 11-8 0 4 4 0 018 0z",
-        label: "Users",
+        label: "User Management",
       },
     ];
   }, [currentUser?.role]);
 
+  const extra = [
+    { path:"/incidents", icon:Layers, label:"Incidents" },
+    { path:"/anomalies", icon:Brain, label:"AI Anomaly Detection" },
+    { path:"/risk", icon:Gauge, label:"Risk Assessment" },
+    { path:"/endpoints", icon:Monitor, label:"Endpoints & Devices" },
+    { path:"/audit", icon:ClipboardList, label:"Audit Logs" },
+    { path:"/system-health", icon:Server, label:"System Health" }
+  ];
+  const available = currentUser?.role === ROLE.USER ? menuItems : [...menuItems,...extra];
+  const groups = [
+    ["Workspace", ["/dashboard"]],
+    ["Security Operations", ["/logs","/alerts","/incidents"]],
+    ["Threat Analytics", ["/threat-intel","/anomalies","/risk"]],
+    ["Response & Infrastructure", ["/actions","/endpoints"]],
+    ["Management", ["/reports","/audit","/system-health","/users","/settings"]]
+  ].map(([label,paths]) => [label,paths.map(path=>available.find(item=>item.path===path)).filter(Boolean)]).filter(([,items])=>items.length);
   const isActive = (path) => {
     if (path === "/dashboard" && location.pathname === "/dashboard")
       return true;
@@ -97,10 +113,6 @@ export default function Sidebar() {
     );
   };
 
-  const onLogout = () => {
-    logout();
-    navigate("/login");
-  };
 
   return (
     <div
@@ -111,7 +123,7 @@ export default function Sidebar() {
       <div className="sidebar-logo">
         <div className="logo-icon2">
           <img
-            src="src/assets/intelsoc_logo.png"
+            src={logo}
             alt="IntelSOC Logo"
             className="hud-logo-img"
           />
@@ -126,12 +138,15 @@ export default function Sidebar() {
       </div>
 
       <nav className="sidebar-nav">
-        {menuItems.map((item) => (
+        {groups.map(([label,items]) => <div className="soc-nav-group" key={label}><div className="soc-nav-section" aria-hidden={isCollapsed}>{!isCollapsed && label}</div>{items.map((item) => (
           <Link
             key={item.path}
             to={item.path}
             className={`nav-item ${isActive(item.path) ? "active" : ""}`}
             data-tooltip={item.label}
+            aria-label={item.label}
+            title={isCollapsed ? item.label : undefined}
+            aria-current={isActive(item.path) ? "page" : undefined}
           >
             <span className="nav-icon">
               <Icon d={item.icon} size={18} />
@@ -143,22 +158,8 @@ export default function Sidebar() {
               </>
             )}
           </Link>
-        ))}
+        ))}</div>)}
       </nav>
-
-      <div className="sidebar-footer">
-
-        <button type="button" onClick={onLogout} className="logout-btn" title="Logout">
-          <span className="logout-icon">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-          </span>
-          {!isCollapsed && <span className="logout-text">Logout</span>}
-        </button>
-      </div>
 
       <style>{`
         :root {

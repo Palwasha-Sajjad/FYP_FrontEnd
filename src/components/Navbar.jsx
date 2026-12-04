@@ -61,6 +61,12 @@ export default function Navbar() {
     ["Dashboard", "/dashboard", "overview activity"],
     ["Security Events", "/logs", "logs telemetry"],
     ["Alerts", "/alerts", "detections testing"],
+    ["Incidents", "/incidents", "investigation cases"],
+    ["AI Anomaly Detection", "/anomalies", "LAnoBERT model"],
+    ["Risk Assessment", "/risk", "scoring"],
+    ["Endpoints & Devices", "/endpoints", "SSH telemetry inventory"],
+    ["Audit Logs", "/audit", "history accountability"],
+    ["System Health", "/system-health", "workers services"],
     ["Threat Intelligence", "/threat-intel", "ioc threat intel"],
     ["Security Actions", "/actions", "response center"],
     ["Reports", "/reports", "analytics"],
@@ -255,8 +261,8 @@ export default function Navbar() {
           </div>
 
           <button type="button" className="notification-btn soc-theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={20} strokeWidth={1.5} /> : <Moon size={20} strokeWidth={1.5} />}</button>
-          <div className={`live-pill soc-status ${!online && !DEMO_MODE ? "offline" : ""}`} role="status" title={DEMO_MODE ? "Local preview; backend disconnected" : online ? "Backend health check successful" : "Backend health not confirmed"}>
-            <span className="live-dot"></span><span className="live-text">{DEMO_MODE ? "LOCAL" : online ? "LIVE" : "OFFLINE"}</span>
+          <div className={`live-pill soc-status ${!online && !DEMO_MODE ? "offline" : ""}`} role="status" aria-label={DEMO_MODE ? "Live interface; backend disconnected" : online ? "Backend online" : "Backend offline"} title={DEMO_MODE ? "Live console clock and interface only; backend disconnected" : online ? "Backend health check successful" : "Backend health not confirmed"}>
+            <span className="live-dot"></span><span className="live-text">{DEMO_MODE || online ? "LIVE" : "OFFLINE"}</span>
           </div>
           <div className="profile-container" ref={profileRef}>
             <button
