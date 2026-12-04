@@ -880,6 +880,29 @@ export default function Alerts(){
 .alerts-main .alert-request select{display:block;margin-top:8px;width:100%;}
 @media(max-width:1000px){.alerts-main .alert-stats{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(max-width:650px){.alerts-main .alert-stats{grid-template-columns:repeat(2,minmax(0,1fr));}.alerts-main .expanded-grid{grid-template-columns:1fr;}}
+
+/* Alerts: use the shared ambient grid without local opaque or blurred layers. */
+.app-layout .page-content .alerts-container,
+.app-layout .page-content .alerts-main {background:transparent!important;}
+.app-layout .page-content .alerts-container :is(.alert-stat-card,.alerts-timeline .alert-card,.alert-investigation,.ai-insight,.ai-insights-bar,.alert-table-wrap,.alert-control-panel,.no-alerts) {
+ background:var(--soc-glass,rgba(255,255,255,.025))!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ box-shadow:none;
+}
+.app-layout .page-content .alerts-container :is(.alert-stat-card,.alerts-timeline .alert-card,.alert-investigation,.ai-insight):hover {
+ background:var(--soc-glass-hover,rgba(5,8,12,.42))!important;
+ border-color:rgba(0,188,212,.35);
+}
+.app-layout .page-content .alerts-container :is(.alert-card-header,.alert-details,.alert-expanded,.expanded-section,.alert-investigation-body,.ai-insights-bar) {
+ background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+.app-layout .page-content .alerts-container :is(.search-box,.filter-select,.filter-results) {
+ background:var(--soc-control,rgba(10,15,20,.25))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+.app-layout .page-content .alerts-container .alert-request {background:var(--soc-surface)!important;}
+.app-layout .page-content .alerts-container .alert-card:hover {transform:none;}
+.app-layout .page-content .alerts-container .alert-stat-card:hover {transform:translateY(-2px);}
+.app-layout .page-content .alerts-container .alert-meta .meta-item {white-space:nowrap;}
 `}</style>
  </div>
  );
