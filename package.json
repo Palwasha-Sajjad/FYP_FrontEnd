@@ -8,7 +8,9 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "dev:demo": "vite --mode demo"
+    "dev:demo": "vite --mode demo",
+    "sync": "node scripts/sync-github.mjs",
+    "sync:check": "node scripts/sync-github.mjs --check"
   },
   "dependencies": {
     "@react-three/fiber": "^9.6.0",
