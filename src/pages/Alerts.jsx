@@ -1,484 +1,98 @@
-import { useState, useEffect } from "react";
-import Sidebar from "../components/Sidebar";
-import { api } from "../services/api";
-import { 
-  AlertTriangle, 
-  AlertCircle, 
-  Info, 
-  Shield, 
-  Activity,
-  Search,
-  RefreshCw,
-  CheckCircle,
-  ShieldOff,
-  Eye,
-  FileText,
-  Globe,
-  Target,
-  Zap,
-  Clock,
-  MapPin,
-  ChevronDown,
-  ChevronUp,
-  X,
-  Bell,
-  TrendingUp,
-  TrendingDown,
-  Minus
-} from "lucide-react";
-
-export default function Alerts() {
-  const [alerts, setAlerts] = useState([]);
-  const [selectedSeverity, setSelectedSeverity] = useState("all");
-  const [selectedStatus, setSelectedStatus] = useState("all");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedAlert, setSelectedAlert] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  // Generate dummy alerts
-  const generateDummyAlerts = () => {
-    const dummyAlerts = [];
-    const severities = ["critical", "high", "medium", "low"];
-    const statuses = ["new", "investigating", "contained", "resolved"];
-    const titles = [
-      "Multiple Failed Login Attempts",
-      "SQL Injection Attempt Detected",
-      "Malware Signature Match",
-      "Unusual Outbound Traffic",
-      "Port Scan Detected",
-      "Ransomware Activity Detected",
-      "Privilege Escalation Attempt",
-      "Data Exfiltration Alert",
-      "C2 Communication Detected",
-      "Brute Force Attack"
-    ];
-    const descriptions = [
-      "Multiple failed authentication attempts from suspicious IP address",
-      "SQL injection pattern detected in web application logs",
-      "Known malware signature matched in network traffic",
-      "Unusual data transfer to external IP address",
-      "Systematic port scanning detected from single source",
-      "Ransomware encryption behavior detected",
-      "Unauthorized privilege escalation attempt",
-      "Large data transfer to unauthorized destination",
-      "Command and control communication detected",
-      "Brute force attack on SSH service"
-    ];
-    const ips = [
-      "185.142.53.12",
-      "103.102.44.23", 
-      "45.33.22.11",
-      "87.250.224.10",
-      "203.0.113.42",
-      "192.168.1.100",
-      "10.0.0.45",
-      "88.77.66.55"
-    ];
-    const users = ["admin", "system", "john.doe", "api-user", "security-bot", "monitoring"];
-    
-    for (let i = 1; i <= 50; i++) {
-      const severity = severities[Math.floor(Math.random() * severities.length)];
-      const status = statuses[Math.floor(Math.random() * statuses.length)];
-      const date = new Date();
-      date.setHours(date.getHours() - Math.floor(Math.random() * 72));
-      
-      dummyAlerts.push({
-        id: i,
-        timestamp: date.toISOString(),
-        time: date.toLocaleTimeString(),
-        date: date.toLocaleDateString(),
-        type: titles[Math.floor(Math.random() * titles.length)],
-        severity: severity,
-        description: descriptions[Math.floor(Math.random() * descriptions.length)],
-        sourceIp: ips[Math.floor(Math.random() * ips.length)],
-        destinationIp: "10.0.0.1",
-        user: users[Math.floor(Math.random() * users.length)],
-        destination: "Production Server",
-        riskScore: Math.floor(Math.random() * 40) + 60,
-        status: status,
-        mitreId: ["T1110", "T1190", "T1059", "T1043", "T1566"][Math.floor(Math.random() * 5)],
-        recommendation: "Immediately investigate and contain the threat. Block source IP if confirmed malicious.",
-        count: Math.floor(Math.random() * 10) + 1,
-      });
-    }
-    
-    return dummyAlerts.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-  };
-
-  useEffect(() => {
-    const loadAlerts = async () => {
-      setLoading(true);
-      try {
-        const [{ rows: alertsRows }, { rows: riskRows }] = await Promise.all([
-          api.readTable("alerts", 200),
-          api.readTable("risk_scores", 500),
-        ]);
-        
-        if (alertsRows && alertsRows.length > 0) {
-          const riskById = new Map(riskRows.map((row) => [row.risk_id, row]));
-          const mapped = alertsRows.map((row) => {
-            const detected = new Date(row.detected_at ?? Date.now());
-            const risk = riskById.get(row.risk_id);
-            return {
-              id: row.alert_id,
-              timestamp: detected.toISOString(),
-              time: detected.toLocaleTimeString(),
-              date: detected.toLocaleDateString(),
-              type: row.title || "Security Alert",
-              severity: String(row.severity || "medium").toLowerCase(),
-              description: row.description || "Generated from backend alert stream",
-              sourceIp: row.source_ip || "N/A",
-              destinationIp: "N/A",
-              user: "system",
-              destination: "SOC Pipeline",
-              riskScore: Math.round((risk?.final_score || 0) * 100) || 50,
-              status: row.status === "open" ? "new" : row.status,
-              mitreId: "T0000",
-              recommendation: "Open incident and investigate in SOC workflow",
-              count: 1,
-            };
-          });
-          setAlerts(mapped);
-        } else {
-          console.log("No data from database, using dummy data");
-          setAlerts(generateDummyAlerts());
-        }
-      } catch (error) {
-        console.error("Failed to load alerts from backend, using dummy data", error);
-        setAlerts(generateDummyAlerts());
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadAlerts();
-  }, []);
-
-  const allAlerts = alerts;
-
-  // Filter alerts
-  const filteredAlerts = allAlerts.filter(alert => {
-    const matchesSearch = searchTerm === "" || 
-      alert.type.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      alert.sourceIp.includes(searchTerm) ||
-      alert.user.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesSeverity = selectedSeverity === "all" || alert.severity === selectedSeverity;
-    const matchesStatus = selectedStatus === "all" || alert.status === selectedStatus;
-    return matchesSearch && matchesSeverity && matchesStatus;
-  });
-
-  const getSeverityStyles = (severity) => {
-    switch(severity) {
-      case "critical": 
-        return { 
-          bg: "rgba(255,68,68,0.15)", 
-          color: "#ff6666", 
-          border: "#ff4444", 
-          glow: "0 0 8px rgba(255,68,68,0.3)",
-          icon: AlertCircle
-        };
-      case "high": 
-        return { 
-          bg: "rgba(255,136,0,0.15)", 
-          color: "#ffaa44", 
-          border: "#ff8800", 
-          glow: "0 0 6px rgba(255,136,0,0.2)",
-          icon: AlertTriangle
-        };
-      case "medium": 
-        return { 
-          bg: "rgba(255,204,0,0.12)", 
-          color: "#ffdd44", 
-          border: "#ffcc00", 
-          glow: "0 0 4px rgba(255,204,0,0.15)",
-          icon: AlertTriangle
-        };
-      default: 
-        return { 
-          bg: "rgba(68,170,68,0.12)", 
-          color: "#66ff66", 
-          border: "#44aa44", 
-          glow: "0 0 4px rgba(68,170,68,0.15)",
-          icon: Info
-        };
-    }
-  };
-
-  const getStatusBadge = (status) => {
-    const styles = {
-      new: { bg: "linear-gradient(135deg, rgba(0,212,255,0.2), rgba(0,212,255,0.05))", color: "#00d4ff", label: "New", border: "rgba(0,212,255,0.3)", icon: Bell },
-      investigating: { bg: "linear-gradient(135deg, rgba(255,136,0,0.2), rgba(255,136,0,0.05))", color: "#ffaa44", label: "Investigating", border: "rgba(255,136,0,0.3)", icon: Eye },
-      contained: { bg: "linear-gradient(135deg, rgba(68,170,68,0.2), rgba(68,170,68,0.05))", color: "#66ff66", label: "Contained", border: "rgba(68,170,68,0.3)", icon: Shield },
-      resolved: { bg: "linear-gradient(135deg, rgba(136,136,136,0.15), rgba(136,136,136,0.05))", color: "#aaa", label: "Resolved", border: "rgba(136,136,136,0.2)", icon: CheckCircle }
-    };
-    return styles[status] || styles.new;
-  };
-
-  const handleAcknowledge = (alertId) => {
-    alert(`✅ Alert ${alertId} acknowledged. Incident response team notified.`);
-  };
-
-  const handleBlock = (ip) => {
-    alert(`🚫 IP ${ip} has been added to global blocklist.`);
-  };
-
-  const stats = {
-    critical: allAlerts.filter(a => a.severity === "critical").length,
-    high: allAlerts.filter(a => a.severity === "high").length,
-    medium: allAlerts.filter(a => a.severity === "medium").length,
-    low: allAlerts.filter(a => a.severity === "low").length,
-    new: allAlerts.filter(a => a.status === "new").length
-  };
-
-  return (
-    <div className="alerts-container">
-      {/* <Sidebar /> */}
-      
-      <div className="alerts-main">
-
-        {/* Stats Overview - Glassmorphic Cards */}
-        <div className="alert-stats">
-          <div className="alert-stat-card critical">
-            <div className="stat-glow critical"></div>
-            <div className="alert-stat-icon"><AlertCircle size={20} strokeWidth={1.5} /></div>
-            <div>
-              <div className="alert-stat-value">{stats.critical}</div>
-              <div className="alert-stat-label">Critical Incidents</div>
-            </div>
-            <div className="stat-trend up"><TrendingUp size={10} /> 2</div>
-          </div>
-          <div className="alert-stat-card high">
-            <div className="stat-glow high"></div>
-            <div className="alert-stat-icon"><AlertTriangle size={20} strokeWidth={1.5} /></div>
-            <div>
-              <div className="alert-stat-value">{stats.high}</div>
-              <div className="alert-stat-label">High Severity</div>
-            </div>
-            <div className="stat-trend up"><TrendingUp size={10} /> 5</div>
-          </div>
-          <div className="alert-stat-card medium">
-            <div className="stat-glow medium"></div>
-            <div className="alert-stat-icon"><AlertTriangle size={20} strokeWidth={1.5} /></div>
-            <div>
-              <div className="alert-stat-value">{stats.medium}</div>
-              <div className="alert-stat-label">Medium Severity</div>
-            </div>
-            <div className="stat-trend down"><TrendingDown size={10} /> 3</div>
-          </div>
-          <div className="alert-stat-card low">
-            <div className="stat-glow low"></div>
-            <div className="alert-stat-icon"><Info size={20} strokeWidth={1.5} /></div>
-            <div>
-              <div className="alert-stat-value">{stats.low}</div>
-              <div className="alert-stat-label">Low Severity</div>
-            </div>
-            <div className="stat-trend neutral"><Minus size={10} /> 0</div>
-          </div>
-          <div className="alert-stat-card new">
-            <div className="stat-glow new"></div>
-            <div className="alert-stat-icon"><Bell size={20} strokeWidth={1.5} /></div>
-            <div>
-              <div className="alert-stat-value">{stats.new}</div>
-              <div className="alert-stat-label">Unhandled</div>
-            </div>
-            <div className="stat-badge">Needs Attention</div>
-          </div>
-        </div>
-
-        {/* Filters - Enhanced */}
-        <div className="alert-filters">
-          <div className="search-box">
-            <span className="search-icon"><Search size={14} /></span>
-            <input
-              type="text"
-              placeholder="Search by attack type, IP address, or user..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-            {searchTerm && <button className="search-clear" onClick={() => setSearchTerm("")}><X size={12} /></button>}
-          </div>
-          
-          <div className="filter-group">
-            <select className="filter-select" value={selectedSeverity} onChange={(e) => setSelectedSeverity(e.target.value)}>
-              <option value="all">🔻 All Severities</option>
-              <option value="critical">🔴 Critical</option>
-              <option value="high">🟠 High</option>
-              <option value="medium">🟡 Medium</option>
-              <option value="low">🟢 Low</option>
-            </select>
-          </div>
-          
-          <div className="filter-group">
-            <select className="filter-select" value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}>
-              <option value="all">📋 All Status</option>
-              <option value="new">🆕 New</option>
-              <option value="investigating">🔍 Investigating</option>
-              <option value="contained">📦 Contained</option>
-              <option value="resolved">✅ Resolved</option>
-            </select>
-          </div>
-
-          <div className="filter-results">
-            <span className="result-count">{filteredAlerts.length}</span>
-            <span className="result-label">alerts found</span>
-          </div>
-        </div>
-
-        {/* Alerts Timeline */}
-        <div className="alerts-timeline">
-          {loading ? (
-            <div className="loading-state">
-              <RefreshCw size={32} className="loading-spinner" />
-              <p>Loading alerts...</p>
-            </div>
-          ) : (
-            filteredAlerts.map((alert) => {
-              const severityStyle = getSeverityStyles(alert.severity);
-              const statusStyle = getStatusBadge(alert.status);
-              const SeverityIcon = severityStyle.icon;
-              const StatusIcon = statusStyle.icon;
-              
-              return (
-                <div key={alert.id} className={`alert-card ${alert.severity}`} style={{ borderLeftColor: severityStyle.border }}>
-                  <div className="alert-card-header" onClick={() => setSelectedAlert(selectedAlert === alert.id ? null : alert.id)}>
-                    <div className="alert-icon" style={{ background: severityStyle.bg, color: severityStyle.color }}>
-                      <SeverityIcon size={18} />
-                    </div>
-                    <div className="alert-info">
-                      <div className="alert-title">
-                        <span className="alert-type">{alert.type}</span>
-                        <span className="alert-badge" style={{ background: severityStyle.bg, color: severityStyle.color, boxShadow: severityStyle.glow }}>
-                          {alert.severity.toUpperCase()}
-                        </span>
-                        <span className="status-badge" style={{ background: statusStyle.bg, color: statusStyle.color, borderColor: statusStyle.border }}>
-                          <StatusIcon size={8} style={{ marginRight: 4 }} />
-                          {statusStyle.label}
-                        </span>
-                      </div>
-                      <div className="alert-meta">
-                        <span className="meta-item"><Clock size={10} /> {alert.date}</span>
-                        <span className="meta-item">⏰ {alert.time}</span>
-                        <span className="meta-item"><Target size={10} /> MITRE: {alert.mitreId}</span>
-                        <span className="meta-item risk">⚠️ Risk: {alert.riskScore}</span>
-                        <span className="meta-item">🔄 {alert.count}x</span>
-                      </div>
-                    </div>
-                    <div className="alert-actions" onClick={(e) => e.stopPropagation()}>
-                      <button className="action-icon" onClick={() => handleAcknowledge(alert.id)} title="Acknowledge & Respond">
-                        <CheckCircle size={14} />
-                      </button>
-                      <button className="action-icon" onClick={() => handleBlock(alert.sourceIp)} title="Block IP Address">
-                        <ShieldOff size={14} />
-                      </button>
-                      <button className={`action-icon expand ${selectedAlert === alert.id ? "active" : ""}`} title="Details">
-                        {selectedAlert === alert.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                      </button>
-                    </div>
-                  </div>
-                  
-                  <div className="alert-details">
-                    <div className="detail-grid">
-                      <div className="detail-item">
-                        <span className="detail-label">Source IP:</span>
-                        <code className="detail-value">{alert.sourceIp}</code>
-                        <span className="detail-arrow">→</span>
-                        <code className="detail-value">{alert.destinationIp}</code>
-                      </div>
-                      <div className="detail-item">
-                        <span className="detail-label">User Account:</span>
-                        <span className="detail-value user">{alert.user}</span>
-                        <span className="detail-label">Target:</span>
-                        <code className="detail-value">{alert.destination}</code>
-                      </div>
-                      <div className="detail-item full-width">
-                        <span className="detail-label">Description:</span>
-                        <span className="detail-value">{alert.description}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {selectedAlert === alert.id && (
-                    <div className="alert-expanded">
-                      <div className="expanded-grid">
-                        <div className="expanded-section">
-                          <h4><Globe size={12} /> Threat Intelligence</h4>
-                          <p>{alert.description}</p>
-                          <div className="threat-tags">
-                            <span className="tag"><Target size={8} /> MITRE: {alert.mitreId}</span>
-                            <span className="tag"><Zap size={8} /> Risk Score: {alert.riskScore}</span>
-                            <span className="tag">Occurrences: {alert.count}</span>
-                          </div>
-                        </div>
-                        <div className="expanded-section">
-                          <h4><Activity size={12} /> Recommended Actions</h4>
-                          <p>{alert.recommendation}</p>
-                        </div>
-                        <div className="expanded-section">
-                          <h4><Shield size={12} /> Response Orchestration</h4>
-                          <div className="response-buttons">
-                            <button className="response-btn primary" onClick={() => handleBlock(alert.sourceIp)}>Block IP</button>
-                            <button className="response-btn">Isolate Endpoint</button>
-                            <button className="response-btn">Reset Session</button>
-                            <button className="response-btn">Create Ticket</button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
-
-          {!loading && filteredAlerts.length === 0 && (
-            <div className="no-alerts">
-              <div className="no-alerts-icon">
-                <CheckCircle size={48} />
-              </div>
-              <h3>No Threats Match Your Filters</h3>
-              <p>Try adjusting your search or severity criteria</p>
-              <button className="reset-filters-btn" onClick={() => { setSearchTerm(""); setSelectedSeverity("all"); setSelectedStatus("all"); }}>
-                Reset All Filters
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* AI Insights - Enhanced */}
-        <div className="ai-insights-bar">
-          <div className="ai-insight">
-            <div className="ai-icon">
-              <Activity size={16} />
-            </div>
-            <div>
-              <strong>🧠 AI Threat Correlation</strong>
-              <p>3 critical alerts linked to same campaign targeting port 3389 (RDP)</p>
-            </div>
-          </div>
-          <div className="ai-insight">
-            <div className="ai-icon">
-              <Globe size={16} />
-            </div>
-            <div>
-              <strong>🌍 Threat Intelligence Feed</strong>
-              <p>IP 185.142.53.12 identified as known C2 server (APT28 associated)</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="alerts-footer">
-          <div className="footer-status">
-            <span className="status-dot live"></span>
-            <span>SOAR Integration Active</span>
-            <span className="separator">|</span>
-            <span>24/7 Monitoring</span>
-            <span className="separator">|</span>
-            <span>Automated Response Ready</span>
-          </div>
-        </div>
-      </div>
-
+import {useState,useEffect,useMemo} from "react";
+import {useNavigate,useLocation} from "react-router-dom";
+import {AlertCircle,AlertTriangle,Info,Shield,Activity,Search,RefreshCw,CheckCircle,ShieldOff,Eye,Globe,Target,Clock,ChevronDown,ChevronUp,X,Bell,Download,LayoutGrid,List} from "lucide-react";
+import {loadDashboard} from "../services/dashboardService";
+import useAuth from "../useAuth";
+const prefix="intelsoc-unified-workspaces-v2-";
+const empty={alerts:[],events:[],incidents:[],devices:[],anomalies:[],indicators:[],responses:[]};
+const initial={q:"",severity:"all",status:"all",platform:"all",device:"all",detection:"all",ti:"all",range:"24h"};
+const hours={"1h":1,"24h":24,"7d":168,"30d":720};
+const columns=[["id","Alert ID"],["title","Detection"],["severity","Severity"],["risk","Risk"],["device","Endpoint"],["ip","Source IP"],["ti","TI Verdict"],["status","Status"],["time","Detected"],["platform","OS"],["rule","Rule ID"],["user","Account"],["mitre","MITRE"],["count","Occurrences"],["detection","Detection source"],["incident","Incident"]];
+const defaultCols=columns.slice(0,9).map(x=>x[0]);
+const statuses=["Open","Acknowledged","Resolved","False Positive"];
+const actions={block_ip:"Block IP",kill_process:"Kill Process",lock_user:"Lock User",isolate_host:"Isolate Host",sinkhole_domain:"Sinkhole Domain",scan_endpoint:"Scan Endpoint",unblock_ip:"Unblock IP",unlock_user:"Unlock User",unisolate_host:"Unisolate Host",unsinkhole_domain:"Unsinkhole Domain"};
+const reversal={block_ip:"unblock_ip",lock_user:"unlock_user",isolate_host:"unisolate_host",sinkhole_domain:"unsinkhole_domain"};
+const fmt=v=>v==null||v===""?"—":String(v);
+const date=v=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString():"—";
+const status=v=>({new:"Open",open:"Open",investigating:"Acknowledged",acknowledged:"Acknowledged",resolved:"Resolved",false_positive:"False Positive","false positive":"False Positive"})[String(v).toLowerCase()]||fmt(v);
+const severity=v=>{const k=String(v).toLowerCase();return ["critical","high","medium","low"].includes(k)?k:"unknown"};
+const colors={critical:"#ff6666",high:"#ffaa44",medium:"#ffdd44",low:"#66cc88",unknown:"#94a3b8"};
+const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(prefix+k))??f}catch{return f}};
+const write=(k,v)=>localStorage.setItem(prefix+k,JSON.stringify(v));
+function normalize(a){return {...a,id:a.id||a.alert_id,title:a.title||"Security alert",severity:severity(a.severity),risk:a.risk??a.risk_score??null,device:a.device||a.hostname,deviceId:a.deviceId||a.device_id,ip:a.ip||a.source_ip,platform:a.platform||a.os,rule:a.rule||a.rule_id,mitre:a.mitre||a.mitre_id,time:a.time||a.detected_at||a.created_at,incident:a.incident||a.incident_id,ti:a.ti||a.ti_verdict||"Unknown",detection:a.detection_source||(a.rule||a.rule_id?"Rule-based":"Unknown"),status:status(a.status)}}
+export default function Alerts(){
+ const navigate=useNavigate(),location=useLocation(),{currentUser}=useAuth();
+ const params=new URLSearchParams(location.search),detailId=params.get("id");
+ const [filter,setFilter]=useState(()=>({...initial,q:params.get("q")||""})),[data,setData]=useState(empty),[loading,setLoading]=useState(true),[error,setError]=useState(""),[rev,setRev]=useState(0),[now,setNow]=useState(Date.now());
+ const [view,setView]=useState("Cards"),[expanded,setExpanded]=useState(null),[visible,setVisible]=useState(defaultCols),[showCols,setShowCols]=useState(false),[sort,setSort]=useState({key:"time",dir:-1}),[size,setSize]=useState(12),[page,setPage]=useState(1),[tab,setTab]=useState("Overview"),[note,setNote]=useState(""),[notice,setNotice]=useState(""),[request,setRequest]=useState(null);
+ const canEdit=data.preview&&["admin","analyst"].includes(currentUser?.role);
+ const refresh=()=>setRev(x=>x+1);
+ useEffect(()=>{let active=true;setLoading(true);setError("");loadDashboard().then(v=>{if(active){setData(v);setNow(Date.now())}}).catch(e=>{if(active){setData(empty);setError(e.message)}}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[rev]);
+ useEffect(()=>{const t=setInterval(refresh,30000);return()=>clearInterval(t)},[]);
+ useEffect(()=>{const q=new URLSearchParams(location.search);if(q.has("q")){setFilter(f=>({...f,q:q.get("q")}));setPage(1)}setTab("Overview");setNote("");setRequest(null)},[location.search]);
+ const alerts=useMemo(()=>data.alerts.map(normalize),[data]);
+ const span=hours[filter.range]*3600000,start=now-span;
+ const period=alerts.filter(a=>Date.parse(a.time)>=start&&Date.parse(a.time)<=now),prior=alerts.filter(a=>Date.parse(a.time)>=start-span&&Date.parse(a.time)<start);
+ const definitions=[["Total Alerts",Bell,"new",()=>true,"all","all"],["Critical",AlertCircle,"critical",a=>a.severity==="critical","critical","all"],["High Severity",AlertTriangle,"high",a=>a.severity==="high","high","all"],["Open Alerts",Eye,"new",a=>a.status==="Open","all","Open"],["Acknowledged",CheckCircle,"medium",a=>a.status==="Acknowledged","all","Acknowledged"],["Resolved",Shield,"low",a=>a.status==="Resolved","all","Resolved"]];
+ const filtered=period.filter(a=>["severity","status","platform","device","detection","ti"].every(k=>filter[k]==="all"||a[k]===filter[k])&&columns.some(([k])=>fmt(a[k]).toLowerCase().includes(filter.q.trim().toLowerCase())));
+ const ordered=[...filtered].sort((a,b)=>(sort.key==="time"?Date.parse(a.time)-Date.parse(b.time):sort.key==="risk"?(a.risk??-1)-(b.risk??-1):fmt(a[sort.key]).localeCompare(fmt(b[sort.key]),undefined,{numeric:true}))*sort.dir);
+ const pages=Math.max(1,Math.ceil(ordered.length/size)),p=Math.min(page,pages),rows=ordered.slice((p-1)*size,p*size),cols=columns.filter(([k])=>visible.includes(k));
+ const selected=alerts.find(a=>a.id===detailId);
+ const change=(k,v)=>{setFilter(f=>({...f,[k]:v}));setPage(1)};
+ const reset=()=>{setFilter(initial);setVisible(defaultCols);setSort({key:"time",dir:-1});setPage(1);setSize(12);setNotice("")};
+ const go=(path,id,q)=>navigate(path+"?"+new URLSearchParams({...id?{id}:{},...q?{q}:{}}).toString());
+ const investigate=a=>go("/alerts",a.id);
+ const evidence=a=>data.events.filter(e=>(e.alert||e.alert_id)===a.id||a.event_ids?.includes(e.id||e.event_id));
+ const ai=a=>{const ids=new Set(evidence(a).map(e=>e.id||e.event_id));return data.anomalies.filter(x=>ids.has(x.event||x.event_id))};
+ const linked=a=>data.responses.filter(x=>x.alert===a.id||x.alert_id===a.id||a.incident&&x.incident===a.incident);
+ const incident=a=>data.incidents.find(x=>a.incident&&(x.id||x.incident_id)===a.incident);
+ const ti=a=>data.indicators.find(x=>x.value===a.ip);
+ const audit=(action,resource,detail)=>{const entry={id:"AUD-"+crypto.randomUUID(),time:new Date().toISOString(),actor:currentUser?.name||"Analyst",role:currentUser?.role,action,resource,result:"Recorded",detail};write("audits",[entry,...read("audits",[])])};
+ const update=(a,patch,operation)=>{if(!canEdit)return;try{const list=read("alerts",data.alerts),updated=list.map(x=>(x.id||x.alert_id)===a.id?{...x,...patch,history:[...(x.history||[]),{time:new Date().toISOString(),action:operation,actor:currentUser?.name||"Analyst"}]}:x);write("alerts",updated);setData(d=>({...d,alerts:updated}));audit(operation,a.id,"Local alert update");setNotice("Alert updated.")}catch(e){setNotice(e.message)}};
+ const setStatus=(a,v)=>{if(!statuses.includes(v)||v===a.status)return;if(["Resolved","False Positive"].includes(v)&&!note.trim()){setNotice("Enter a resolution note before closing the alert.");return}update(a,{status:v,...note.trim()?{notes:[...(a.notes||[]),note.trim()]}:{}}, "Status changed to "+v);setNote("")};
+ const save=()=>{try{localStorage.setItem("intelsoc-alert-view",JSON.stringify({filter,visible,sort,size,view}));setNotice("View saved.")}catch{setNotice("Unable to save view.")}};
+ const restore=()=>{try{const v=JSON.parse(localStorage.getItem("intelsoc-alert-view"));if(!v){setNotice("No saved view.");return}setFilter({...initial,...v.filter,range:hours[v.filter?.range]?v.filter.range:"24h"});setVisible(columns.map(x=>x[0]).filter(k=>v.visible?.includes(k)).length?v.visible:defaultCols);setSort(columns.some(x=>x[0]===v.sort?.key)?v.sort:{key:"time",dir:-1});setSize([10,12,25,50].includes(v.size)?v.size:12);setView(v.view==="Table"?"Table":"Cards");setPage(1);setNotice("View restored.")}catch{setNotice("Unable to restore view.")}};
+ const exportRows=format=>{const esc=v=>'"'+fmt(v).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';const rec=ordered.map(a=>Object.fromEntries(cols.map(([k])=>[k,a[k]??null])));const content=format==="json"?JSON.stringify(rec,null,2):[cols.map(x=>esc(x[1])).join(","),...rec.map(a=>cols.map(([k])=>esc(a[k])).join(","))].join("\n");const url=URL.createObjectURL(new Blob([content],{type:format==="json"?"application/json":"text/csv"}));const el=document.createElement("a");el.href=url;el.download="intelsoc-alerts."+format;el.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+ const openRequest=(a,action,parent)=>{if(!canEdit)return;const chosen=action&&actions[action]?action:"scan_endpoint";setRequest({alert:a,action:chosen,parent,target:parent?.target||(chosen==="block_ip"?a.ip:chosen==="lock_user"?a.user:chosen==="isolate_host"?a.device:chosen==="scan_endpoint"?"quick":""),reason:"",confirmed:false});setNotice("")};
+ const submitRequest=e=>{e.preventDefault();if(!canEdit||!request?.confirmed||!request.reason.trim()||!request.target?.trim())return;try{const a=request.alert,device=data.devices.find(x=>x.name===a.device||a.deviceId&&(x.id||x.device_id)===a.deviceId);if(!device||device.protected||String(device.status).toLowerCase()!=="online"){setNotice("An online, non-protected endpoint is required.");return}const list=read("responses",data.responses);if(request.parent&&!list.some(x=>x.id===request.parent.id&&x.status==="Succeeded"&&reversal[x.action]===request.action)){setNotice("Original successful response is unavailable.");return}const entry={id:"RSP-"+crypto.randomUUID(),action:request.action,device:a.device,deviceId:a.deviceId,target:request.target.trim(),alert:a.id,incident:a.incident||"—",risk:a.risk,mode:"Manual",status:"Pending",time:new Date().toISOString(),actor:currentUser?.name||"Analyst",reason:request.reason.trim(),reversalOf:request.parent?.id,notes:[],result:"Awaiting authorization; no endpoint contacted"};const updated=[entry,...list];write("responses",updated);setData(d=>({...d,responses:updated}));audit("Request response",entry.id,"Local pending request; no endpoint contacted");setRequest(null);setNotice("Request recorded locally, awaiting authorization. No endpoint contacted.")}catch(e){setNotice(e.message)}};
+ const badge=(a)=><span className="alert-badge" style={{color:colors[a.severity],background:colors[a.severity]+"18",boxShadow:"0 0 6px "+colors[a.severity]+"25"}}>{a.severity.toUpperCase()}</span>;
+ const statusBadge=a=><span className="status-badge" style={{color:a.status==="Resolved"?"#44cc88":"#22d3ee",borderColor:"#22d3ee35",background:"#22d3ee0c"}}>{a.status}</span>;
+ const fields=items=><dl className="alert-fields">{items.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{fmt(v)}</dd></div>)}</dl>;
+ const btn=(label,fn,disabled=false)=><button className="response-btn" onClick={fn} disabled={disabled}>{label}</button>;
+ const options=(k,label,values)=><select className="filter-select" aria-label={label} value={filter[k]} onChange={e=>change(k,e.target.value)}><option value="all">All {label}</option>{(values||[...new Set(alerts.map(x=>x[k]).filter(Boolean))].sort()).map(v=><option key={v} value={v}>{v}</option>)}</select>;
+ const recommended=a=>actions[a.action]?a.action:undefined;
+ const associatedAI=period.flatMap(ai),enriched=period.filter(a=>ti(a)),uniqueAI=[...new Map(associatedAI.map(x=>[x.id,x])).values()];
+ return (
+ <div className="alerts-container"><div className="alerts-main">
+ {data.preview&&<p className="alert-notice">Local workspace · backend not connected</p>}
+ {error&&<p role="alert" className="alert-notice">{error} {btn("Retry",refresh)}</p>}
+ {selected?<>
+ <div className="alert-page-head">{btn("← All Alerts",()=>navigate("/alerts"))}<div className="response-buttons">{btn("Request Response",()=>openRequest(selected,recommended(selected)),!canEdit)}{btn("Open Incident",()=>go("/incidents",selected.incident),!incident(selected))}</div></div>
+ <h1 className="alert-detail-title">{selected.title}</h1><p className="alert-notice">{selected.id} · {fmt(selected.device)} · {date(selected.time)}</p>
+ <div className="alert-stats">{[["Severity",selected.severity,AlertTriangle,"critical"],["Risk Score",selected.risk==null?"—":selected.risk+"/100",Target,"high"],["TI Verdict",selected.ti,Globe,"new"],["Status",selected.status,CheckCircle,"low"]].map(([label,value,Icon,tone])=><div key={label} className={"alert-stat-card "+tone}><div className={"stat-glow "+tone}/><div className="alert-stat-icon"><Icon size={20}/></div><div><div className="alert-stat-value alert-detail-value">{value}</div><div className="alert-stat-label">{label}</div></div></div>)}</div>
+ <section className="alert-card alert-investigation"><div className="alert-tabs" role="tablist">{["Overview","Evidence","Threat Intel","Risk","AI Analysis","Response","Timeline"].map(t=><button key={t} role="tab" aria-selected={tab===t} className={tab===t?"active":""} onClick={()=>{setTab(t);setNotice("")}}>{t}</button>)}</div>
+ <div className="alert-investigation-body" role="tabpanel">
+ {tab==="Overview"&&<div className="expanded-grid"><section><h3>Finding details</h3>{fields([["Alert ID",selected.id],["Rule",selected.rule],["Endpoint",selected.device],["Platform",selected.platform],["Source",selected.source],["Account",selected.user],["Source IP",selected.ip],["MITRE ATT&CK",selected.mitre],["Occurrences",selected.count],["Incident",selected.incident],["Description",selected.description]])}</section><section><h3>Investigation controls</h3><label>Status <select className="filter-select" value={selected.status} disabled={!canEdit} onChange={e=>setStatus(selected,e.target.value)}>{[...new Set([selected.status,...statuses])].map(x=><option key={x}>{x}</option>)}</select></label><textarea className="alert-note" placeholder="Investigation or resolution note" value={note} disabled={!canEdit} onChange={e=>setNote(e.target.value)}/>{btn("Add note",()=>{update(selected,{notes:[...(selected.notes||[]),note.trim()]},"Investigation note added");setNote("")},!canEdit||!note.trim())}{(selected.notes||[]).map((n,i)=><p key={i} className="alert-note-item">{typeof n==="string"?n:JSON.stringify(n)}</p>)}{!canEdit&&<p className="alert-notice">Live write API not connected or read-only account.</p>}</section></div>}
+ {tab==="Evidence"&&<><h3>Contributing security events</h3>{evidence(selected).length?evidence(selected).map(e=><div className="alert-evidence-row" key={e.id||e.event_id}><div><strong>{e.title||e.message||e.event_type}</strong><p>{e.id||e.event_id} · {date(e.time||e.timestamp)}</p></div>{btn("View event",()=>go("/logs",null,e.id||e.event_id))}</div>):<p>No linked evidence available.</p>}</>}
+ {tab==="Threat Intel"&&<><h3>Indicator enrichment</h3>{fields([["Indicator",selected.ip],["Verdict",ti(selected)?.verdict||selected.ti],["Provider",ti(selected)?.provider],["Abuse score",ti(selected)?.abuse],["VT detections",ti(selected)?.vt],["Last seen",date(ti(selected)?.last)]])}{btn("Threat Intelligence",()=>go("/threat-intel",null,selected.ip))}</>}
+ {tab==="Risk"&&<><h3>Recorded risk assessment</h3><div className="alert-risk-number">{selected.risk==null?"—":selected.risk+"/100"}</div>{fields([["Detection severity",selected.severity],["Rule",selected.rule],["Threat intelligence",selected.ti],["AI findings",ai(selected).length],["Endpoint criticality",data.devices.find(d=>d.name===selected.device)?.criticality],["Risk breakdown",selected.risk_breakdown?JSON.stringify(selected.risk_breakdown):"Not provided"]])}{btn("Open Risk Assessment",()=>go("/risk",selected.id))}</>}
+ {tab==="AI Analysis"&&<><h3>LAnoBERT</h3>{ai(selected).length?ai(selected).map(x=><div key={x.id} className="alert-evidence-row"><div>{x.id} · Score {fmt(x.score)}<p>{fmt(x.status)}{data.preview?" · Local illustrative finding":""}</p></div>{btn("View finding",()=>go("/anomalies",x.id))}</div>):<p>No linked model finding available.</p>}{btn("AI Anomaly Detection",()=>navigate("/anomalies"))}</>}
+ {tab==="Response"&&<><h3>Recommended response</h3><p>{recommended(selected)?actions[recommended(selected)]:"No recorded recommendation"}</p>{btn("Request Response",()=>openRequest(selected,recommended(selected)),!canEdit)}<h3>Response history</h3>{linked(selected).length?linked(selected).map(x=><div className="alert-evidence-row" key={x.id}><div>{actions[x.action]||x.action} · {x.status}<p>{x.id} · {fmt(x.result)}</p></div>{x.status==="Succeeded"&&reversal[x.action]&&btn(actions[reversal[x.action]],()=>openRequest(selected,reversal[x.action],x),!canEdit)}</div>):<p>No linked responses.</p>}{btn("Response Center",()=>navigate("/actions"))}</>}
+ {tab==="Timeline"&&<><h3>Recorded activity</h3>{[{time:selected.time,action:"Alert generated",actor:selected.rule},...(selected.history||[]),...linked(selected).map(x=>({time:x.time,action:"Response "+x.status,actor:x.actor}))].sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).map((x,i)=><div className="alert-evidence-row" key={i}><div><strong>{x.action}</strong><p>{fmt(x.actor)}</p></div><span>{date(x.time)}</span></div>)}</>}
+ </div></section>
+ </>:<>
+ <div className="alert-stats">{definitions.map(([label,Icon,tone,test,sev,st],i)=>{const count=period.filter(test).length,prev=prior.filter(test).length,delta=count-prev,trend=!prior.length?"—":delta===0?"0":(delta>0?"↑":"↓")+Math.abs(delta);return <button key={label} type="button" className={"alert-stat-card "+tone} onClick={()=>{setFilter(f=>({...f,severity:sev,status:st}));setPage(1)}}><div className={"stat-glow "+tone}/><div className="alert-stat-icon"><Icon size={20} strokeWidth={1.5}/></div><div className="alert-stat-copy"><div className="alert-stat-value">{loading&&!alerts.length||error?"—":count}</div><div className="alert-stat-label">{label}</div></div><span className={"stat-trend "+(!prior.length||!delta?"neutral":(delta>0)===(i>=4)?"up":"down")} title="Compared with previous period; current record states">{trend}</span></button>})}</div>
+ <div className="alert-filters"><div className="search-box"><Search size={14}/><input aria-label="Search alerts" placeholder="Search alerts, endpoint, IP or user..." value={filter.q} onChange={e=>change("q",e.target.value)}/>{filter.q&&<button className="search-clear" onClick={()=>change("q","")}><X size={12}/></button>}</div>{options("severity","Severities",["critical","high","medium","low","unknown"])}{options("status","Statuses",statuses)}{options("platform","OS")}{options("device","Endpoints")}{options("detection","Detection sources")}{options("ti","TI verdicts")}<select className="filter-select" aria-label="Time range" value={filter.range} onChange={e=>change("range",e.target.value)}>{Object.keys(hours).map(v=><option key={v}>{v}</option>)}</select><button className="action-icon" title="Refresh" onClick={refresh} disabled={loading}><RefreshCw size={14}/></button></div>
+ <div className="alert-tools">{btn("Cards",()=>setView("Cards"))}{btn("Table",()=>setView("Table"))}{btn("Columns",()=>{setView("Table");setShowCols(x=>!x)})}{btn("CSV",()=>exportRows("csv"))}{btn("JSON",()=>exportRows("json"))}{btn("Save view",save)}{btn("Restore",restore)}{btn("Reset",reset)}<select aria-label="Sort alerts" className="filter-select" value={sort.key+":"+sort.dir} onChange={e=>{const [key,dir]=e.target.value.split(":");setSort({key,dir:Number(dir)});setPage(1)}}>{[["time:-1","Newest first"],["time:1","Oldest first"],["risk:-1","Highest risk"],["risk:1","Lowest risk"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><span className="filter-results">{filtered.length} alerts found</span></div>
+ {showCols&&view==="Table"&&<div className="alert-tools">{columns.map(([k,l])=><label key={k}><input type="checkbox" checked={visible.includes(k)} disabled={visible.length===1&&visible.includes(k)} onChange={()=>setVisible(v=>v.includes(k)?v.filter(x=>x!==k):[...v,k])}/> {l}</label>)}</div>}
+ {loading&&!alerts.length?<div className="loading-state"><RefreshCw className="loading-spinner"/>Loading alerts...</div>:!rows.length?<div className="no-alerts"><CheckCircle size={32}/><h3>{error?"Alert data unavailable":"No alerts match your filters"}</h3>{btn("Reset filters",reset)}</div>:view==="Cards"?<div className="alerts-timeline">{rows.map(a=>{const color=colors[a.severity],Icon=a.severity==="critical"?AlertCircle:a.severity==="low"?Info:AlertTriangle;return <div key={a.id} className={"alert-card "+a.severity} style={{borderLeftColor:color}}><div className="alert-card-header" onClick={()=>setExpanded(expanded===a.id?null:a.id)}><div className="alert-icon" style={{color,background:color+"18"}}><Icon size={18}/></div><div className="alert-info"><div className="alert-title"><span className="alert-type">{a.title}</span>{badge(a)}{statusBadge(a)}</div><div className="alert-meta"><span>{a.id}</span><span><Clock size={10}/> {date(a.time)}</span><span>Rule: {fmt(a.rule)}</span><span className="meta-item risk">Risk: {fmt(a.risk)}</span><span>{fmt(a.platform)}</span></div></div><div className="alert-actions" onClick={e=>e.stopPropagation()}><button className="action-icon" title="Acknowledge" disabled={!canEdit||a.status!=="Open"} onClick={()=>update(a,{status:"Acknowledged"},"Alert acknowledged")}><CheckCircle size={14}/></button><button className="action-icon" title="Request response" disabled={!canEdit} onClick={()=>openRequest(a,recommended(a))}><ShieldOff size={14}/></button><button className={"action-icon expand "+(expanded===a.id?"active":"")} aria-expanded={expanded===a.id} title="Details" onClick={()=>setExpanded(expanded===a.id?null:a.id)}>{expanded===a.id?<ChevronUp size={14}/>:<ChevronDown size={14}/>}</button></div></div><div className="alert-details"><div className="detail-grid"><div className="detail-item"><span className="detail-label">Source IP:</span><code>{fmt(a.ip)}</code><span className="detail-label">Endpoint:</span><code>{fmt(a.device)}</code><span className="detail-label">Account:</span><span className="detail-value">{fmt(a.user)}</span></div><div className="detail-item"><span className="detail-label">Description:</span><span className="detail-value">{a.description||a.title}</span></div></div></div>{expanded===a.id&&<div className="alert-expanded"><div className="expanded-grid"><div className="expanded-section"><h4>Threat Intelligence</h4><p>{fmt(a.ti)} · {fmt(ti(a)?.provider)}</p><p>Linked events: {evidence(a).length}</p></div><div className="expanded-section"><h4>Recommended Actions</h4><p>{recommended(a)?actions[recommended(a)]:"Review evidence before selecting a response"}</p></div></div><div className="response-buttons">{btn("Investigate Alert",()=>investigate(a))}{btn("Open Incident",()=>go("/incidents",a.incident),!incident(a))}{btn("Request Response",()=>openRequest(a,recommended(a)),!canEdit)}</div></div>}</div>})}</div>:<div className="alert-table-wrap"><table className="alert-table"><thead><tr>{cols.map(([k,l])=><th key={k}><button onClick={()=>{setSort(s=>({key:k,dir:s.key===k?-s.dir:1}));setPage(1)}}>{l}{sort.key===k?(sort.dir===1?" ↑":" ↓"):""}</button></th>)}<th>Investigate</th></tr></thead><tbody>{rows.map(a=><tr key={a.id} onClick={()=>investigate(a)}>{cols.map(([k])=><td key={k}>{k==="severity"?badge(a):k==="status"?statusBadge(a):k==="time"?date(a.time):fmt(a[k])}</td>)}<td>{btn("View",()=>investigate(a))}</td></tr>)}</tbody></table></div>}
+ <div className="alert-tools alert-pagination"><span>{ordered.length?(p-1)*size+1:0}–{Math.min(p*size,ordered.length)} of {ordered.length}</span><select className="filter-select" aria-label="Page size" value={size} onChange={e=>{setSize(Number(e.target.value));setPage(1)}}>{[10,12,25,50].map(x=><option key={x}>{x}</option>)}</select>{btn("Previous",()=>setPage(p-1),p===1)}<span>{p} / {pages}</span>{btn("Next",()=>setPage(p+1),p===pages)}</div>
+ <div className="ai-insights-bar"><div className="ai-insight"><div className="ai-icon"><Activity size={16}/></div><div><strong>LAnoBERT Insights</strong><p>{period.filter(a=>ai(a).length).length} linked alerts · {uniqueAI.filter(x=>Number(x.score)>=.8).length} high-score findings · Mean {uniqueAI.length?(uniqueAI.reduce((n,x)=>n+Number(x.score||0),0)/uniqueAI.length).toFixed(2):"—"}</p>{btn("View AI Analysis",()=>navigate("/anomalies"))}</div></div><div className="ai-insight"><div className="ai-icon"><Globe size={16}/></div><div><strong>Threat Intelligence Insights</strong><p>{enriched.length} linked alerts · {enriched.filter(a=>ti(a)?.verdict==="Malicious").length} malicious · {enriched.filter(a=>ti(a)?.verdict==="Suspicious").length} suspicious</p>{btn("View Threat Intelligence",()=>navigate("/threat-intel"))}</div></div></div>
+ </>}
+ {notice&&!request&&<p role="status" className="alert-notice">{notice}</p>}
+ <div className="alerts-footer">Security alert investigation | Manual response authorization</div>
+ {request&&<div className="alert-request-overlay" onClick={()=>setRequest(null)}><form className="alert-card alert-request" onClick={e=>e.stopPropagation()} onSubmit={submitRequest}><div className="alert-page-head"><h3>Request Response</h3><button type="button" className="action-icon" onClick={()=>setRequest(null)} aria-label="Close"><X size={16}/></button></div><p>{request.alert.id} · {fmt(request.alert.device)}</p><label>Action<select className="filter-select" value={request.action} disabled={!!request.parent} onChange={e=>setRequest(x=>({...x,action:e.target.value,target:e.target.value==="block_ip"?x.alert.ip:e.target.value==="lock_user"?x.alert.user:e.target.value==="isolate_host"?x.alert.device:e.target.value==="scan_endpoint"?"quick":""}))}>{Object.entries(actions).filter(([k])=>request.parent?k===request.action:!Object.values(reversal).includes(k)).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>Target<input required className="alert-note" value={request.target||""} readOnly={!!request.parent} onChange={e=>setRequest(x=>({...x,target:e.target.value}))}/></label><label>Justification<textarea required className="alert-note" value={request.reason} onChange={e=>setRequest(x=>({...x,reason:e.target.value}))}/></label><label><input type="checkbox" checked={request.confirmed} onChange={e=>setRequest(x=>({...x,confirmed:e.target.checked}))}/> Record pending request; no execution or approval implied.</label>{notice&&<p role="alert">{notice}</p>}<button type="submit" className="response-btn primary" disabled={!request.confirmed||!request.reason.trim()||!request.target?.trim()}>Record Request</button></form></div>}
+ </div>
       <style>{`
         * {
           margin: 0;
@@ -1206,7 +820,50 @@ export default function Alerts() {
             margin-left: auto;
           }
         }
-      `}</style>
-    </div>
-  );
+      
+.alerts-main{min-width:0;}
+.alerts-main .alert-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;}
+.alerts-main .alert-stat-card{min-width:0;padding:12px 10px;gap:7px;text-align:left;cursor:pointer;}
+.alerts-main .alert-stat-icon{width:36px;height:36px;flex-shrink:0;}
+.alerts-main .alert-stat-copy{flex:1;min-width:0;}
+.alerts-main .alert-stat-label{overflow-wrap:anywhere;}
+.alerts-main .stat-trend{flex-shrink:0;padding:2px 5px;white-space:nowrap;font-size:9px;}
+.alerts-main .alert-detail-value{font-size:17px;overflow-wrap:anywhere;}
+.alerts-main .alert-tools,.alerts-main .alert-page-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:16px;}
+.alerts-main .alert-tools label{font-size:11px;}
+.alerts-main .alert-page-head{justify-content:space-between;}
+.alerts-main .alert-notice{font:11px 'SF Mono',monospace;color:var(--soc-muted,#8495a5);margin:8px 0 15px;}
+.alerts-main .alert-detail-title{font-size:23px;font-weight:700;}
+.alerts-main .alert-table-wrap{overflow:auto;border:1px solid var(--soc-border,#26343e);border-radius:12px;}
+.alerts-main .alert-table{border-collapse:collapse;width:100%;min-width:950px;font-size:11px;}
+.alerts-main .alert-table td,.alerts-main .alert-table th{padding:12px 10px;text-align:left;border-bottom:1px solid #00d1ff14;}
+.alerts-main .alert-table th{color:var(--soc-muted,#8495a5);font:10px 'SF Mono',monospace;}
+.alerts-main .alert-table th button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;}
+.alerts-main .alert-table tr:hover{background:#00d1ff08;cursor:pointer;}
+.alerts-main .alert-pagination{justify-content:flex-end;margin-top:16px;font-size:11px;}
+.alerts-main .alert-pagination>span:first-child{margin-right:auto;}
+.alerts-main .alert-investigation{border-left-width:1px;}
+.alerts-main .alert-investigation:hover{transform:none;}
+.alerts-main .alert-tabs{display:flex;gap:15px;flex-wrap:wrap;padding:0 20px;border-bottom:1px solid #00d1ff22;}
+.alerts-main .alert-tabs button{padding:14px 3px;color:var(--soc-muted,#8495a5);border:0;border-bottom:2px solid transparent;background:none;font-size:12px;cursor:pointer;}
+.alerts-main .alert-tabs button.active{color:var(--soc-accent,#00d1ff);border-bottom-color:var(--soc-accent,#00d1ff);}
+.alerts-main .alert-investigation-body{padding:24px;font-size:12px;}
+.alerts-main .alert-investigation-body h3{font-size:14px;color:var(--soc-accent,#00d1ff);margin:12px 0;}
+.alerts-main .alert-fields>div,.alerts-main .alert-evidence-row{display:flex;justify-content:space-between;align-items:center;gap:15px;border-bottom:1px solid #00d1ff14;padding:12px 0;}
+.alerts-main .alert-fields dt,.alerts-main .alert-evidence-row p{color:var(--soc-muted,#8495a5);}
+.alerts-main .alert-fields dd{margin:0;text-align:right;overflow-wrap:anywhere;min-width:0;}
+.alerts-main .alert-note{display:block;width:100%;padding:10px;border:1px solid var(--soc-border,#26343e);border-radius:8px;background:var(--soc-input,#0d151e);color:var(--soc-text,#e6edf3);margin:10px 0;resize:vertical;}
+.alerts-main .alert-note-item{padding:10px;border-bottom:1px solid #00d1ff14;}
+.alerts-main .alert-risk-number{font-size:34px;color:#ffaa44;font-weight:700;}
+.alerts-main button:disabled{opacity:.45;cursor:not-allowed;}
+.alert-request-overlay{position:fixed;inset:0;z-index:10000;background:#0009;display:flex;align-items:center;justify-content:center;padding:18px;}
+.alerts-main .alert-request{width:min(500px,100%);max-height:90vh;overflow:auto;padding:24px;background:var(--soc-surface,#101820);font-size:12px;display:flex;flex-direction:column;gap:14px;}
+.alerts-main .alert-request:hover{transform:none;}
+.alerts-main .alert-request label{display:block;}
+.alerts-main .alert-request select{display:block;margin-top:8px;width:100%;}
+@media(max-width:1350px){.alerts-main .alert-stats{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:650px){.alerts-main .alert-stats{grid-template-columns:repeat(2,minmax(0,1fr));}.alerts-main .expanded-grid{grid-template-columns:1fr;}}
+`}</style>
+ </div>
+ );
 }

@@ -193,7 +193,7 @@ export default function Dashboard() {
             { icon: <BarChart3 size={20} strokeWidth={1.5} />, value: display(stats.totalLogs.toLocaleString()), label: "Security Events", path:"/logs", trend:trendFor("totalLogs",true) },
             { icon: <AlertTriangle size={20} strokeWidth={1.5} />, value: display(stats.alerts), label: "Active Alerts", path:"/alerts", trend:trendFor("alerts",false) },
             { icon: <ShieldAlert size={20} strokeWidth={1.5} />, value: display(stats.highRisk), label: "High-Risk Alerts", path:"/risk", trend:trendFor("highRisk",false) },
-            { icon: <Shield size={20} strokeWidth={1.5} />, value: display(stats.blockedIPs), label: "Successful Responses", path:"/actions", trend:trendFor("blockedIPs",true) },
+            { icon: <Shield size={20} strokeWidth={1.5} />, value: display(stats.blockedIPs), label: "Responses Done", description:"Successful responses", path:"/actions", trend:trendFor("blockedIPs",true) },
             { icon: <Clock size={20} strokeWidth={1.5} />, value: display(stats.avgResponseTime), label: "Online Endpoints", path:"/endpoints", trend:trendFor("avgResponseTime",true) },
             { icon: <Activity size={20} strokeWidth={1.5} />, value: display(stats.activeIncidents), label: "Active Incidents", path:"/incidents", trend:trendFor("activeIncidents",false) },
           ].map((s, i) => (
@@ -201,7 +201,7 @@ export default function Dashboard() {
               <div className="stat-icon">{s.icon}</div>
               <div className="stat-info">
                 <span className="stat-value">{s.value}</span>
-                <span className="stat-label">{s.label}</span>
+                <span className="stat-label" title={s.description||s.label}>{s.label}</span>
               </div>
               <span className={`stat-trend ${s.trend.tone}`} title={s.trend.hint}>{s.trend.text}</span>
               
@@ -1073,10 +1073,10 @@ export default function Dashboard() {
   .dashboard-main .stat-trend {flex-shrink:0;white-space:nowrap;padding:2px 5px;}
   .dashboard-main .stat-trend.neutral {background:#8494a215;color:var(--soc-muted,#8494a2);}
   .dashboard-main .stat-label {overflow-wrap:anywhere;white-space:normal;display:block;}
-  .dashboard-main .stat-card {display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;row-gap:3px;align-items:center;}
-  .dashboard-main .stat-card .stat-icon {grid-row:1 / 3;}
-  .dashboard-main .stat-card .stat-info {display:block;grid-column:2;grid-row:1;}
-  .dashboard-main .stat-card .stat-trend {grid-column:2;grid-row:2;justify-self:start;max-width:100%;}
+  .dashboard-main .stat-card {display:flex;align-items:center;gap:6px;padding:14px 10px;}
+  .dashboard-main .stat-card .stat-icon {width:34px;height:34px;}
+  .dashboard-main .stat-card .stat-info {flex:1;min-width:0;}
+  .dashboard-main .stat-card .stat-trend {margin-left:auto;flex-shrink:0;font-size:9px;}
   .dashboard-main .ai-summary-card {display:flex;flex-direction:column;min-width:0;}
   .dashboard-main .ai-insights {flex:1;display:grid;grid-template-rows:repeat(4,minmax(58px,1fr));gap:0;}
   .dashboard-main .ai-insights .insight-item {align-items:center;gap:10px;padding:12px 0;}
