@@ -250,3 +250,11 @@
 .unified-soc .matrix-cell strong{font-size:23px;line-height:1.2;}
 .unified-soc .matrix-cell span{font-size:10px;}
 @media(max-width:720px){.unified-soc .compact-line svg{height:170px;}.unified-soc .compact-donut .donut-plot{max-width:100%;flex-basis:auto;width:145px;}}
+
+/* Risk donut: dashboard proportions, without changing other charts. */
+.unified-soc .risk-donut{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:16px;min-height:220px;padding:8px 20px 20px;}
+.unified-soc .risk-donut .donut-plot{width:100%;max-width:210px;justify-self:center;}
+.unified-soc .risk-donut .donut-plot svg{width:100%;height:auto;aspect-ratio:1;}
+.unified-soc .risk-donut .donutlegend{width:100%;min-width:0;gap:14px;}
+.unified-soc .risk-donut .donutlegend .dot{width:17px;height:3px;border-radius:2px;}
+@media(max-width:480px){.unified-soc .risk-donut{grid-template-columns:1fr;}.unified-soc .risk-donut .donut-plot{max-width:185px;}}
