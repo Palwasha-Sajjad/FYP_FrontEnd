@@ -1,0 +1,6 @@
+Frontend-only preview (development server only)
+Run npm install, then npm run dev:demo -- --host 0.0.0.0 --port 5174
+Email: admin@intelsoc.com
+Password: IntelSOC@123
+Normal backend login: npm run dev -- --host 0.0.0.0 --port 5174
+Preview uses separate local storage and does not send requests through either backend service. Existing sample-data fallbacks are preserved. Backend writes are blocked. This is not production authentication.
