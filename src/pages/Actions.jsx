@@ -1,707 +1,93 @@
-import { useEffect, useState } from "react";
-import Sidebar from "../components/Sidebar";
-import api from "../services/api";
-import {
-  Shield,
-  ShieldOff,
-  FileText,
-  Search,
-  Ticket,
-  Plus,
-  RefreshCw,
-  CheckCircle,
-  XCircle,
-  AlertCircle,
-  AlertTriangle,
-  Clock,
-  HardDrive,
-  Network,
-  Terminal,
-  Activity,
-  Play,
-  Square,
-  RotateCcw,
-  Trash2,
-  Lock,
-  Unlock,
-  Eye,
-  Database,
-  Server,
-  Wifi,
-  WifiOff,
-  FolderOpen,
-  Download,
-  Ban,
-  Circle,
-  ChevronRight
-} from "lucide-react";
-
-export default function Actions() {
-  const [selectedAction, setSelectedAction] = useState(null);
-  const [showExecuteModal, setShowExecuteModal] = useState(false);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [showFailureModal, setShowFailureModal] = useState(false);
-  const [showReverseModal, setShowReverseModal] = useState(false);
-  const [pendingAction, setPendingAction] = useState(null);
-  const [actionHistory, setActionHistory] = useState([]);
-  const [loadingHistory, setLoadingHistory] = useState(true);
-  const [actionResult, setActionResult] = useState(null);
-  
-  // Form data for each action
-  const [blockIpData, setBlockIpData] = useState({ ip: "", blockType: "both", duration: 24, isPermanent: false });
-  const [unblockIpData, setUnblockIpData] = useState({ ip: "", reason: "" });
-  const [isolateEndpointData, setIsolateEndpointData] = useState({ hostname: "", containmentLevel: "full", endpointDetails: null });
-  const [releaseEndpointData, setReleaseEndpointData] = useState({ hostname: "", reason: "", endpointDetails: null });
-  const [quarantineFileData, setQuarantineFileData] = useState({ endpoint: "", filePath: "", fileDetails: null });
-  const [restoreFileData, setRestoreFileData] = useState({ endpoint: "", filePath: "", reason: "", fileDetails: null });
-  const [startScanData, setStartScanData] = useState({ target: "", scanDepth: "quick" });
-  const [createTicketData, setCreateTicketData] = useState({ title: "", priority: "high", description: "" });
-  const [closeTicketData, setCloseTicketData] = useState({ ticketId: "", resolution: "mitigated" });
-  
-  // Dummy data for active scans
-  const generateDummyScans = () => [
-    { id: "SCN-20251125-089", target: "DESKTOP-FINANCE-03", ip: "192.168.10.45", type: "Full Scan", started: new Date(Date.now() - 3600000).toLocaleString(), progress: 42, filesScanned: 48234, totalFiles: 115000, threatsFound: 0, status: "running" },
-    { id: "SCN-20251125-088", target: "SERVER-WEB-01", ip: "10.0.0.25", type: "Quick Scan", started: new Date(Date.now() - 1800000).toLocaleString(), progress: 95, filesScanned: 12450, totalFiles: 13100, threatsFound: 1, status: "running" },
-    { id: "SCN-20251125-087", target: "LAPTOP-SALES-12", ip: "192.168.1.88", type: "Full Scan", started: new Date(Date.now() - 7200000).toLocaleString(), progress: 78, filesScanned: 89234, totalFiles: 114500, threatsFound: 3, status: "running" }
-  ];
-
-  const [activeScans, setActiveScans] = useState(generateDummyScans());
-  const [showStopScanModal, setShowStopScanModal] = useState(false);
-  const [scanToStop, setScanToStop] = useState(null);
-  const [stopReason, setStopReason] = useState("");
-
-  // Mock endpoint data for search
-  const mockEndpoints = [
-    { hostname: "DESKTOP-FINANCE-03", ip: "192.168.10.45", os: "Windows 11 Pro (22H2)", edr: "Wazuh v4.7.0", lastSeen: new Date().toLocaleString(), status: "online", isolatedAt: null },
-    { hostname: "SERVER-WEB-01", ip: "10.0.0.25", os: "Windows Server 2022", edr: "Wazuh v4.7.0", lastSeen: new Date().toLocaleString(), status: "online", isolatedAt: null },
-    { hostname: "LAPTOP-SALES-12", ip: "192.168.1.88", os: "Windows 11 Pro", edr: "Wazuh v4.7.0", lastSeen: new Date(Date.now() - 3600000).toLocaleString(), status: "offline", isolatedAt: new Date(Date.now() - 7200000).toLocaleString() }
-  ];
-
-  // Mock file details
-  const getMockFileDetails = (filePath) => ({
-    size: "2.4 MB",
-    md5: "a3f5c8d9e2b1c4d5e6f7a8b9c0d1e2f3",
-    sha256: "7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
-    created: new Date(Date.now() - 86400000).toLocaleString(),
-    modified: new Date(Date.now() - 86400000).toLocaleString(),
-    vtScore: "15/70",
-    vtStatus: "Malicious"
-  });
-
-  // Generate dummy action history
-  const generateDummyHistory = () => {
-    const actions = ["Block IP Address", "Isolate Endpoint", "Quarantine File", "Start Scan", "Create Ticket"];
-    const targets = ["185.142.53.12", "DESKTOP-FINANCE-03", "malware.exe", "SERVER-WEB-01", "Suspicious Activity Detected"];
-    const statuses = ["completed", "completed", "failed", "completed", "pending"];
-    const history = [];
-    
-    for (let i = 1; i <= 20; i++) {
-      const date = new Date();
-      date.setHours(date.getHours() - Math.floor(Math.random() * 48));
-      history.push({
-        id: i,
-        action: actions[Math.floor(Math.random() * actions.length)],
-        type: actions[Math.floor(Math.random() * actions.length)].toLowerCase().replace(/ /g, "_"),
-        target: targets[Math.floor(Math.random() * targets.length)],
-        timestamp: date.toISOString(),
-        time: date.toLocaleTimeString(),
-        date: date.toLocaleDateString(),
-        status: statuses[Math.floor(Math.random() * statuses.length)],
-        initiatedBy: ["Admin", "System", "Playbook", "Analyst"][Math.floor(Math.random() * 4)],
-        actionId: `ACT-${String(i).padStart(4, '0')}`
-      });
-    }
-    return history.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-  };
-
-  // Available actions - ONLY 5 ACTIONS with lucide icons
-  const availableActions = [
-    { id: "block_ip", name: "Block IP Address", icon: Ban, category: "Network", description: "Block malicious IP at firewall level", color: "#ff4444" },
-    { id: "isolate_endpoint", name: "Isolate Endpoint", icon: WifiOff, category: "Endpoint", description: "Isolate compromised device from network", color: "#ff8800" },
-    { id: "quarantine_file", name: "Quarantine File", icon: Trash2, category: "Endpoint", description: "Isolate suspicious file", color: "#00d4ff" },
-    { id: "start_scan", name: "Start Scan", icon: Search, category: "Endpoint", description: "Initiate full system scan", color: "#c084fc" },
-    { id: "create_ticket", name: "Create Ticket", icon: Ticket, category: "Management", description: "Create ticket in ITSM system", color: "#66ccff" }
-  ];
-
-  // Automated playbooks
-  const playbooks = [
-    { id: 1, name: "Brute Force Response", trigger: "5+ failed logins", actions: ["block_ip"], status: "active", lastRun: "2 min ago" },
-    { id: 2, name: "Malware Containment", trigger: "Malware detection", actions: ["isolate_endpoint", "quarantine_file", "start_scan"], status: "active", lastRun: "15 min ago" },
-    { id: 3, name: "Data Exfiltration", trigger: "Large outbound transfer", actions: ["block_ip", "create_ticket"], status: "active", lastRun: "1 hour ago" },
-    { id: 4, name: "Suspicious Activity", trigger: "Abnormal behavior", actions: ["isolate_endpoint", "create_ticket"], status: "inactive", lastRun: "2 days ago" }
-  ];
-
-  const [history, setHistory] = useState([]);
-
-  const toUiStatus = (status) => {
-    if (status === "success") return "completed";
-    if (status === "running") return "pending";
-    return status || "pending";
-  };
-
-  const loadActionHistory = async () => {
-    try {
-      setLoadingHistory(true);
-      const data = await api.listActions();
-      if (data && data.rows && data.rows.length > 0) {
-        const mapped = (data.rows || []).map((row) => ({
-          id: row.action_id,
-          action: row.action_type?.replaceAll("_", " ") || "action",
-          type: row.action_type,
-          target: row.target_entity || row.incident_title || "system",
-          timestamp: row.created_at,
-          time: new Date(row.created_at).toLocaleTimeString(),
-          date: new Date(row.created_at).toLocaleDateString(),
-          status: toUiStatus(row.status),
-          initiatedBy: row.triggered_by_name || row.triggered_by_email || "System",
-          actionId: `ACT-${row.action_id}`,
-        }));
-        setHistory(mapped);
-        setActionHistory(mapped.slice(0, 10));
-      } else {
-        console.log("No data from database, using dummy history");
-        const dummyHistory = generateDummyHistory();
-        setHistory(dummyHistory);
-        setActionHistory(dummyHistory.slice(0, 10));
-      }
-    } catch (error) {
-      console.error("Failed to load actions, using dummy data", error);
-      const dummyHistory = generateDummyHistory();
-      setHistory(dummyHistory);
-      setActionHistory(dummyHistory.slice(0, 10));
-    } finally {
-      setLoadingHistory(false);
-    }
-  };
-
-  useEffect(() => {
-    loadActionHistory();
-  }, []);
-
-  const handleExecuteAction = (action) => {
-    setPendingAction(action);
-    // Reset form data based on action
-    if (action.id === "block_ip") setBlockIpData({ ip: "", blockType: "both", duration: 24, isPermanent: false });
-    else if (action.id === "isolate_endpoint") setIsolateEndpointData({ hostname: "", containmentLevel: "full", endpointDetails: null });
-    else if (action.id === "quarantine_file") setQuarantineFileData({ endpoint: "", filePath: "", fileDetails: null });
-    else if (action.id === "start_scan") setStartScanData({ target: "", scanDepth: "quick" });
-    else if (action.id === "create_ticket") setCreateTicketData({ title: "", priority: "high", description: "" });
-    setShowExecuteModal(true);
-  };
-
-  const handleReverseAction = (action) => {
-    setPendingAction(action);
-    if (action.id === "block_ip") setUnblockIpData({ ip: "", reason: "" });
-    else if (action.id === "isolate_endpoint") setReleaseEndpointData({ hostname: "", reason: "", endpointDetails: null });
-    else if (action.id === "quarantine_file") setRestoreFileData({ endpoint: "", filePath: "", reason: "", fileDetails: null });
-    else if (action.id === "create_ticket") setCloseTicketData({ ticketId: "", resolution: "mitigated" });
-    setShowReverseModal(true);
-  };
-
-  const executeAction = async () => {
-    let success = Math.random() > 0.2;
-    let actionId = "";
-    let target = "";
-    let resultData = {};
-
-    if (pendingAction.id === "block_ip") {
-      target = blockIpData.ip;
-      actionId = `BLK-${new Date().toISOString().slice(0,10).replace(/-/g, '')}-${Math.floor(Math.random() * 1000)}`;
-      resultData = { expiresIn: blockIpData.isPermanent ? "Permanent" : `${blockIpData.duration} hours` };
-    } 
-    else if (pendingAction.id === "isolate_endpoint") {
-      target = isolateEndpointData.hostname;
-      actionId = `ISO-${new Date().toISOString().slice(0,10).replace(/-/g, '')}-${Math.floor(Math.random() * 1000)}`;
-      resultData = { message: "All network traffic blocked" };
-    }
-    else if (pendingAction.id === "quarantine_file") {
-      target = quarantineFileData.filePath.split('\\').pop();
-      actionId = `QRN-${new Date().toISOString().slice(0,10).replace(/-/g, '')}-${Math.floor(Math.random() * 1000)}`;
-      resultData = { message: "Hash blocked across all endpoints" };
-    }
-    else if (pendingAction.id === "start_scan") {
-      target = startScanData.target;
-      const newScan = {
-        id: `SCN-${new Date().toISOString().slice(0,10).replace(/-/g, '')}-${Math.floor(Math.random() * 1000)}`,
-        target: startScanData.target,
-        ip: "192.168.10.45",
-        type: startScanData.scanDepth === "quick" ? "Quick Scan" : "Full Scan",
-        started: new Date().toLocaleString(),
-        progress: 0,
-        filesScanned: 0,
-        totalFiles: startScanData.scanDepth === "quick" ? 13100 : 115000,
-        threatsFound: 0,
-        status: "running"
-      };
-      setActiveScans([newScan, ...activeScans]);
-      actionId = newScan.id;
-      resultData = { status: "Running" };
-    }
-    else if (pendingAction.id === "create_ticket") {
-      target = createTicketData.title;
-      actionId = `TKT-${new Date().toISOString().slice(0,10).replace(/-/g, '')}-${Math.floor(Math.random() * 1000)}`;
-      resultData = { priority: createTicketData.priority };
-    }
-
-    if (success) {
-      try {
-        await api.createAction({
-          actionType: pendingAction.id,
-          executionMode: "manual",
-          externalSystem: "IntelSOC",
-          targetEntity: target,
-          triggeredBy: null,
-        });
-      } catch (error) {
-        console.error("Failed to persist action", error);
-      }
-      const newAction = {
-        id: history.length + 1,
-        action: pendingAction.name,
-        type: pendingAction.id,
-        target: target,
-        timestamp: new Date().toISOString(),
-        time: new Date().toLocaleTimeString(),
-        date: new Date().toLocaleDateString(),
-        status: "completed",
-        initiatedBy: "Manual",
-        actionId: actionId
-      };
-      setHistory([newAction, ...history]);
-      setActionHistory([newAction, ...actionHistory].slice(0, 10));
-      setActionResult({ success: true, actionId, target, resultData });
-      setShowExecuteModal(false);
-      setShowSuccessModal(true);
-      loadActionHistory();
-    } else {
-      setActionResult({ success: false, target, error: "Operation failed. Please try again." });
-      setShowExecuteModal(false);
-      setShowFailureModal(true);
-    }
-  };
-
-  const executeReverseAction = () => {
-    let success = Math.random() > 0.2;
-    
-    if (success) {
-      setShowReverseModal(false);
-      setShowSuccessModal(true);
-      setActionResult({ success: true, isReverse: true });
-    } else {
-      setShowReverseModal(false);
-      setShowFailureModal(true);
-      setActionResult({ success: false, error: "Reverse operation failed. Please try again." });
-    }
-  };
-
-  const stopScan = () => {
-    setActiveScans(activeScans.filter(scan => scan.id !== scanToStop.id));
-    setShowStopScanModal(false);
-    setScanToStop(null);
-    setStopReason("");
-    setShowSuccessModal(true);
-    setActionResult({ success: true, message: `Scan ${scanToStop?.id} stopped successfully` });
-  };
-
-  const searchEndpoint = (hostname, isRelease = false) => {
-    const endpoint = mockEndpoints.find(e => e.hostname === hostname);
-    if (endpoint) {
-      if (isRelease) {
-        setReleaseEndpointData({ ...releaseEndpointData, endpointDetails: endpoint });
-      } else {
-        setIsolateEndpointData({ ...isolateEndpointData, endpointDetails: endpoint });
-      }
-    }
-  };
-
-  const searchFileDetails = (filePath) => {
-    const details = getMockFileDetails(filePath);
-    setQuarantineFileData({ ...quarantineFileData, fileDetails: details });
-  };
-
-  const handleRunPlaybook = (playbook) => {
-    alert(`🚀 Playbook "${playbook.name}" triggered!\nActions: ${playbook.actions.length} actions will be executed.`);
-  };
-
-  const getStatusColor = (status) => {
-    switch(status) {
-      case "completed": return { bg: "rgba(68,170,68,0.15)", color: "#66ff66" };
-      case "failed": return { bg: "rgba(255,68,68,0.15)", color: "#ff6666" };
-      case "pending": return { bg: "rgba(255,136,0,0.15)", color: "#ffaa44" };
-      default: return { bg: "rgba(136,136,136,0.15)", color: "#aaa" };
-    }
-  };
-
-  const getStatusIcon = (status) => {
-    switch(status) {
-      case "completed": return CheckCircle;
-      case "failed": return XCircle;
-      case "pending": return Clock;
-      default: return AlertCircle;
-    }
-  };
-
-  return (
-    <div className="actions-container">
-      <div className="actions-main">
-        {/* Header */}
-        <div className="actions-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px" }}>
-          <div>
-            <h1 style={{ 
-              fontSize: "20px", 
-              fontWeight: "700", 
-              color: "#f8fafc",
-              letterSpacing: "-0.3px",
-              margin: 0,
-              fontFamily: "'Inter', sans-serif"
-            }}>
-              SECURITY ACTIONS
-            </h1>
-            <p style={{ 
-              fontSize: "12px", 
-              color: "hsl(220 9% 60%)",
-              margin: "4px 0 0 0",
-            }}>
-              Automated Incident Response
-            </p>
-          </div>
-          <div className="header-stats">
-            <div className="stat-badge">
-              <Activity size={12} />
-              <span>{history.filter(h => h.status === "completed").length} Today</span>
-            </div>
-            <button className="new-playbook-btn" onClick={() => alert("Create new playbook")}>
-              <Plus size={12} /> New Playbook
-            </button>
-          </div>
-        </div>
-
-        {loadingHistory && <div className="loading-indicator"><RefreshCw size={14} className="spinner" /> Loading actions from database...</div>}
-
-        {/* Quick Actions Grid */}
-        <div className="section">
-          <div className="section-header">
-            <h2>QUICK RESPONSE</h2>
-            <p>One-click security actions for immediate response</p>
-          </div>
-          <div className="actions-grid">
-            {availableActions.map(action => {
-              const ActionIcon = action.icon;
-              return (
-                <div key={action.id} className="action-card" onClick={() => handleExecuteAction(action)}>
-                  <div className="action-card-icon" style={{ background: `${action.color}15`, color: action.color }}>
-                    <ActionIcon size={20} />
-                  </div>
-                  <div className="action-card-info">
-                    <h4>{action.name}</h4>
-                    <p>{action.description}</p>
-                    <span className="action-category">{action.category}</span>
-                  </div>
-                  <div className="action-card-execute">
-                    <ChevronRight size={14} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Active Scans Feed */}
-        <div className="section">
-          <div className="section-header">
-            <h2>Active Scans Feed</h2>
-            <p>Real-time Scan Monitoring & Management</p>
-          </div>
-          <div className="active-scans-container">
-            {activeScans.map(scan => (
-              <div key={scan.id} className="scan-card">
-                <div className="scan-header">
-                  <span className={`scan-status ${scan.status === "running" ? "running" : "stopped"}`}>
-                    <Circle size={8} fill={scan.status === "running" ? "#66ff66" : "#ff6666"} /> SCAN {scan.id}
-                  </span>
-                </div>
-                <div className="scan-details">
-                  <div><strong>Target:</strong> {scan.target} ({scan.ip})</div>
-                  <div><strong>Type:</strong> {scan.type}</div>
-                  <div><strong>Started:</strong> {scan.started}</div>
-                  <div><strong>Progress:</strong> 
-                    <div className="progress-bar">
-                      <div className="progress-fill" style={{ width: `${scan.progress}%` }}></div>
-                    </div>
-                    {scan.progress}%
-                  </div>
-                  <div><strong>Files Scanned:</strong> {scan.filesScanned.toLocaleString()} / {scan.totalFiles.toLocaleString()}</div>
-                  <div><strong>Threats Found:</strong> {scan.threatsFound}</div>
-                </div>
-                <button className="stop-scan-btn" onClick={() => { setScanToStop(scan); setShowStopScanModal(true); }}>
-                  <Square size={10} /> STOP SCAN
-                </button>
-              </div>
-            ))}
-            <div className="scans-actions">
-              <button className="scans-action-btn" onClick={() => setActiveScans([])}><Square size={10} /> STOP ALL SCANS</button>
-              <button className="scans-action-btn" onClick={() => alert("Exporting logs...")}><Download size={10} /> EXPORT SCAN LOGS</button>
-            </div>
-          </div>
-        </div>
-
-         {/* Action History */}
-        <div className="section">
-          <div className="section-header">
-            <h2>Action History</h2>
-            <p>Recent security actions and response logs</p>
-          </div>
-          <div className="history-table-wrapper">
-            <table className="history-table">
-              <thead>
-                <tr><th>Action</th><th>Target</th><th>Time</th><th>Date</th><th>By</th><th>Status</th><th>Reverse</th></tr>
-              </thead>
-              <tbody>
-                {history.slice(0, 12).map(action => {
-                  const statusStyle = getStatusColor(action.status);
-                  const StatusIcon = getStatusIcon(action.status);
-                  const actionDef = availableActions.find(a => a.name === action.action);
-                  const ActionIcon = actionDef?.icon;
-                  return (
-                    <tr key={action.id}>
-                      <td><div className="action-cell">{ActionIcon && <ActionIcon size={14} />}<span>{action.action}</span></div></td>
-                      <td><code>{action.target}</code></td>
-                      <td>{action.time}</td>
-                      <td>{action.date}</td>
-                      <td>{action.initiatedBy}</td>
-                      <td><span className="status-badge" style={{ background: statusStyle.bg, color: statusStyle.color }}><StatusIcon size={8} /> {action.status}</span></td>
-                      <td><button className="reverse-btn" onClick={() => handleReverseAction(actionDef)}><RotateCcw size={10} /> Reverse</button></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Automated Playbooks */}
-        <div className="section">
-          <div className="section-header">
-            <h2>Automated Playbooks</h2>
-            <p>Pre-configured response workflows triggered by security events</p>
-          </div>
-          <div className="playbooks-grid">
-            {playbooks.map(playbook => (
-              <div key={playbook.id} className={`playbook-card ${playbook.status}`}>
-                <div className="playbook-header">
-                  <div className="playbook-icon">
-                    <Activity size={22} />
-                  </div>
-                  <div className="playbook-info">
-                    <h4>{playbook.name}</h4>
-                    <p>Trigger: {playbook.trigger}</p>
-                  </div>
-                  <span className={`playbook-status ${playbook.status}`}>
-                    {playbook.status === "active" ? "Active" : "Inactive"}
-                  </span>
-                </div>
-                <div className="playbook-actions">
-                  <strong>Actions:</strong>
-                  <div className="action-tags">
-                    {playbook.actions.map(actionId => {
-                      const action = availableActions.find(a => a.id === actionId);
-                      const ActionIcon = action?.icon;
-                      return <span key={actionId} className="action-tag">{ActionIcon && <ActionIcon size={8} />} {action?.name}</span>;
-                    })}
-                  </div>
-                </div>
-                <div className="playbook-footer">
-                  <span className="last-run"><Clock size={8} /> Last: {playbook.lastRun}</span>
-                  <button className="run-playbook-btn" onClick={() => handleRunPlaybook(playbook)}>
-                    Run <ChevronRight size={10} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-       
-
-        {/* Footer */}
-        <div className="actions-footer">
-          <p>SOAR Platform | Automated Response | Firewall, EDR, SIEM Integration</p>
-        </div>
-      </div>
-
-      {/* MODALS - Same structure but with updated icons */}
-      {/* EXECUTE MODAL - BLOCK IP */}
-      {showExecuteModal && pendingAction?.id === "block_ip" && (
-        <div className="modal-overlay" onClick={() => setShowExecuteModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header"><Ban size={20} /><h3>BLOCK IP ADDRESS</h3><button className="modal-close" onClick={() => setShowExecuteModal(false)}>✕</button></div>
-            <div className="modal-body">
-              <p>Network Access Control - Layer 3 Response</p>
-              <div className="form-group"><label>DESTINATION IP *</label><input type="text" placeholder="45.33.22.11" value={blockIpData.ip} onChange={(e) => setBlockIpData({...blockIpData, ip: e.target.value})} /></div>
-              <div className="form-group"><label>BLOCK TYPE *</label>
-                <div className="radio-group"><label><input type="radio" value="both" checked={blockIpData.blockType === "both"} onChange={() => setBlockIpData({...blockIpData, blockType: "both"})} /> Inbound & Outbound (Full block)</label></div>
-                <div className="radio-group"><label><input type="radio" value="inbound" checked={blockIpData.blockType === "inbound"} onChange={() => setBlockIpData({...blockIpData, blockType: "inbound"})} /> Inbound Only</label></div>
-                <div className="radio-group"><label><input type="radio" value="outbound" checked={blockIpData.blockType === "outbound"} onChange={() => setBlockIpData({...blockIpData, blockType: "outbound"})} /> Outbound Only</label></div>
-              </div>
-              <div className="form-group"><label>DURATION</label>
-                <div className="radio-group"><label><input type="radio" checked={!blockIpData.isPermanent} onChange={() => setBlockIpData({...blockIpData, isPermanent: false})} /> Temporary <input type="number" min="1" max="168" value={blockIpData.duration} onChange={(e) => setBlockIpData({...blockIpData, duration: e.target.value})} disabled={blockIpData.isPermanent} style={{width: "60px", marginLeft: "5px"}} /> Hours</label></div>
-                <div className="radio-group"><label><input type="radio" checked={blockIpData.isPermanent} onChange={() => setBlockIpData({...blockIpData, isPermanent: true})} /> Permanent</label></div>
-              </div>
-            </div>
-            <div className="modal-footer"><button className="modal-cancel" onClick={() => setShowExecuteModal(false)}>CANCEL</button><button className="modal-confirm" onClick={executeAction}>BLOCK</button></div>
-          </div>
-        </div>
-      )}
-
-      {/* EXECUTE MODAL - ISOLATE ENDPOINT */}
-      {showExecuteModal && pendingAction?.id === "isolate_endpoint" && (
-        <div className="modal-overlay" onClick={() => setShowExecuteModal(false)}>
-          <div className="modal-content modal-large" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header"><WifiOff size={20} /><h3>ISOLATE ENDPOINT</h3><button className="modal-close" onClick={() => setShowExecuteModal(false)}>✕</button></div>
-            <div className="modal-body">
-              <p>Host Isolation - Containment Response</p>
-              <div className="form-group"><label>ENDPOINT NAME / HOSTNAME *</label><input type="text" placeholder="DESKTOP-FINANCE-03" value={isolateEndpointData.hostname} onChange={(e) => { setIsolateEndpointData({...isolateEndpointData, hostname: e.target.value}); searchEndpoint(e.target.value); }} /><button className="search-btn" onClick={() => searchEndpoint(isolateEndpointData.hostname)}><Search size={10} /> SEARCH ENDPOINTS</button></div>
-              {isolateEndpointData.endpointDetails && (<div className="details-box"><strong>ENDPOINT DETAILS</strong><div>IP Address: {isolateEndpointData.endpointDetails.ip}</div><div>OS Version: {isolateEndpointData.endpointDetails.os}</div><div>EDR Agent: {isolateEndpointData.endpointDetails.edr}</div><div>Last Seen: {isolateEndpointData.endpointDetails.lastSeen}</div><div>Status: {isolateEndpointData.endpointDetails.status === "online" ? <><Wifi size={8} /> Online</> : <><WifiOff size={8} /> Offline</>}</div></div>)}
-              <div className="form-group"><label>CONTAINMENT LEVEL *</label>
-                <div className="radio-group"><label><input type="radio" value="full" checked={isolateEndpointData.containmentLevel === "full"} onChange={() => setIsolateEndpointData({...isolateEndpointData, containmentLevel: "full"})} /> Full Block (All network - Most secure)</label></div>
-                <div className="radio-group"><label><input type="radio" value="soc" checked={isolateEndpointData.containmentLevel === "soc"} onChange={() => setIsolateEndpointData({...isolateEndpointData, containmentLevel: "soc"})} /> Keep SOC Access (Maintain management channel)</label></div>
-              </div>
-            </div>
-            <div className="modal-footer"><button className="modal-cancel" onClick={() => setShowExecuteModal(false)}>CANCEL</button><button className="modal-confirm" onClick={executeAction}>ISOLATE</button></div>
-          </div>
-        </div>
-      )}
-
-      {/* EXECUTE MODAL - QUARANTINE FILE */}
-      {showExecuteModal && pendingAction?.id === "quarantine_file" && (
-        <div className="modal-overlay" onClick={() => setShowExecuteModal(false)}>
-          <div className="modal-content modal-large" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header"><Trash2 size={20} /><h3>QUARANTINE FILE</h3><button className="modal-close" onClick={() => setShowExecuteModal(false)}>✕</button></div>
-            <div className="modal-body">
-              <p>File System Response</p>
-              <div className="form-group"><label>ENDPOINT *</label><select value={quarantineFileData.endpoint} onChange={(e) => setQuarantineFileData({...quarantineFileData, endpoint: e.target.value})}><option value="">Select endpoint</option><option>DESKTOP-FINANCE-03 (192.168.10.45) - Online</option><option>SERVER-WEB-01 (10.0.0.25) - Online</option><option>LAPTOP-SALES-12 (192.168.1.88) - Offline</option></select></div>
-              <div className="form-group"><label>FILE PATH *</label><input type="text" placeholder="C:\Users\finance\Downloads\invoice_2024.exe" value={quarantineFileData.filePath} onChange={(e) => { setQuarantineFileData({...quarantineFileData, filePath: e.target.value}); searchFileDetails(e.target.value); }} /><button className="search-btn" onClick={() => searchFileDetails(quarantineFileData.filePath)}><FolderOpen size={10} /> BROWSE FILES ON ENDPOINT</button></div>
-              {quarantineFileData.fileDetails && (<div className="details-box"><strong>FILE DETAILS</strong><div>File Size: {quarantineFileData.fileDetails.size}</div><div>MD5 Hash: {quarantineFileData.fileDetails.md5}</div><div>SHA256 Hash: {quarantineFileData.fileDetails.sha256}</div><div>Created Date: {quarantineFileData.fileDetails.created}</div><div>Modified Date: {quarantineFileData.fileDetails.modified}</div><div>VirusTotal: <Shield size={8} /> {quarantineFileData.fileDetails.vtScore} ({quarantineFileData.fileDetails.vtStatus})</div></div>)}
-            </div>
-            <div className="modal-footer"><button className="modal-cancel" onClick={() => setShowExecuteModal(false)}>CANCEL</button><button className="modal-confirm" onClick={executeAction}>QUARANTINE</button></div>
-          </div>
-        </div>
-      )}
-
-      {/* EXECUTE MODAL - START SCAN */}
-      {showExecuteModal && pendingAction?.id === "start_scan" && (
-        <div className="modal-overlay" onClick={() => setShowExecuteModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header"><Search size={20} /><h3>START SCAN</h3><button className="modal-close" onClick={() => setShowExecuteModal(false)}>✕</button></div>
-            <div className="modal-body">
-              <p>Endpoint Detection & Response</p>
-              <div className="form-group"><label>TARGET HOSTNAME *</label><input type="text" placeholder="DESKTOP-FINANCE-03" value={startScanData.target} onChange={(e) => setStartScanData({...startScanData, target: e.target.value})} /><button className="search-btn"><Search size={10} /> SEARCH ENDPOINTS</button></div>
-              <div className="form-group"><label>SCAN DEPTH *</label>
-                <div className="radio-group"><label><input type="radio" value="quick" checked={startScanData.scanDepth === "quick"} onChange={() => setStartScanData({...startScanData, scanDepth: "quick"})} /> Quick (Critical areas - ~2 min)</label></div>
-                <div className="radio-group"><label><input type="radio" value="full" checked={startScanData.scanDepth === "full"} onChange={() => setStartScanData({...startScanData, scanDepth: "full"})} /> Full (Complete system - ~20 min)</label></div>
-              </div>
-            </div>
-            <div className="modal-footer"><button className="modal-cancel" onClick={() => setShowExecuteModal(false)}>CANCEL</button><button className="modal-confirm" onClick={executeAction}>SCAN</button></div>
-          </div>
-        </div>
-      )}
-
-      {/* EXECUTE MODAL - CREATE TICKET */}
-      {showExecuteModal && pendingAction?.id === "create_ticket" && (
-        <div className="modal-overlay" onClick={() => setShowExecuteModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header"><Ticket size={20} /><h3>CREATE TICKET</h3><button className="modal-close" onClick={() => setShowExecuteModal(false)}>✕</button></div>
-            <div className="modal-body">
-              <p>Incident Tracking</p>
-              <div className="form-group"><label>TITLE *</label><input type="text" placeholder="Suspicious outbound traffic detected" value={createTicketData.title} onChange={(e) => setCreateTicketData({...createTicketData, title: e.target.value})} /></div>
-              <div className="form-group"><label>PRIORITY *</label><div className="radio-group"><label><input type="radio" value="high" checked={createTicketData.priority === "high"} onChange={() => setCreateTicketData({...createTicketData, priority: "high"})} /> High</label><label><input type="radio" value="medium" checked={createTicketData.priority === "medium"} onChange={() => setCreateTicketData({...createTicketData, priority: "medium"})} /> Medium</label><label><input type="radio" value="low" checked={createTicketData.priority === "low"} onChange={() => setCreateTicketData({...createTicketData, priority: "low"})} /> Low</label></div></div>
-              <div className="form-group"><label>DESCRIPTION</label><textarea placeholder="Anomaly detected from IP 45.33.22.11 to C2 endpoint" value={createTicketData.description} onChange={(e) => setCreateTicketData({...createTicketData, description: e.target.value})} rows="3"></textarea></div>
-            </div>
-            <div className="modal-footer"><button className="modal-cancel" onClick={() => setShowExecuteModal(false)}>CANCEL</button><button className="modal-confirm" onClick={executeAction}>CREATE</button></div>
-          </div>
-        </div>
-      )}
-
-      {/* REVERSE MODAL - UNBLOCK IP */}
-      {showReverseModal && pendingAction?.id === "block_ip" && (
-        <div className="modal-overlay" onClick={() => setShowReverseModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header"><Unlock size={20} /><h3>UNBLOCK IP</h3><button className="modal-close" onClick={() => setShowReverseModal(false)}>✕</button></div>
-            <div className="modal-body"><p>Remove Network Restriction</p><div className="form-group"><label>IP ADDRESS *</label><input type="text" placeholder="45.33.22.11" value={unblockIpData.ip} onChange={(e) => setUnblockIpData({...unblockIpData, ip: e.target.value})} /></div><div className="form-group"><label>REASON</label><input type="text" placeholder="Threat mitigated / False positive" value={unblockIpData.reason} onChange={(e) => setUnblockIpData({...unblockIpData, reason: e.target.value})} /></div></div>
-            <div className="modal-footer"><button className="modal-cancel" onClick={() => setShowReverseModal(false)}>CANCEL</button><button className="modal-confirm" onClick={executeReverseAction}>UNBLOCK</button></div>
-          </div>
-        </div>
-      )}
-
-      {/* REVERSE MODAL - RELEASE ENDPOINT */}
-      {showReverseModal && pendingAction?.id === "isolate_endpoint" && (
-        <div className="modal-overlay" onClick={() => setShowReverseModal(false)}>
-          <div className="modal-content modal-large" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header"><Wifi size={20} /><h3>RELEASE ENDPOINT</h3><button className="modal-close" onClick={() => setShowReverseModal(false)}>✕</button></div>
-            <div className="modal-body"><p>Restore Network Access</p><div className="form-group"><label>ENDPOINT NAME / HOSTNAME *</label><input type="text" placeholder="DESKTOP-FINANCE-03" value={releaseEndpointData.hostname} onChange={(e) => { setReleaseEndpointData({...releaseEndpointData, hostname: e.target.value}); searchEndpoint(e.target.value, true); }} /><button className="search-btn" onClick={() => searchEndpoint(releaseEndpointData.hostname, true)}><Search size={10} /> SEARCH ENDPOINTS</button></div>
-            {releaseEndpointData.endpointDetails && (<div className="details-box"><strong>ENDPOINT DETAILS</strong><div>IP Address: {releaseEndpointData.endpointDetails.ip}</div><div>OS Version: {releaseEndpointData.endpointDetails.os}</div><div>EDR Agent: {releaseEndpointData.endpointDetails.edr}</div><div>Isolated At: {releaseEndpointData.endpointDetails.isolatedAt || "N/A"}</div><div>Status: <WifiOff size={8} /> Network Blocked</div></div>)}
-            <div className="form-group"><label>RELEASE REASON *</label><input type="text" placeholder="Threat contained / Investigation complete" value={releaseEndpointData.reason} onChange={(e) => setReleaseEndpointData({...releaseEndpointData, reason: e.target.value})} /></div></div>
-            <div className="modal-footer"><button className="modal-cancel" onClick={() => setShowReverseModal(false)}>CANCEL</button><button className="modal-confirm" onClick={executeReverseAction}>RELEASE</button></div>
-          </div>
-        </div>
-      )}
-
-      {/* REVERSE MODAL - RESTORE FILE */}
-      {showReverseModal && pendingAction?.id === "quarantine_file" && (
-        <div className="modal-overlay" onClick={() => setShowReverseModal(false)}>
-          <div className="modal-content modal-large" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header"><RotateCcw size={20} /><h3>RESTORE FILE</h3><button className="modal-close" onClick={() => setShowReverseModal(false)}>✕</button></div>
-            <div className="modal-body"><p>Reverse Quarantine - Restore to Original Location</p><div className="form-group"><label>ENDPOINT *</label><select value={restoreFileData.endpoint} onChange={(e) => setRestoreFileData({...restoreFileData, endpoint: e.target.value})}><option value="">Select endpoint</option><option>DESKTOP-FINANCE-03</option><option>SERVER-WEB-01</option></select></div><div className="form-group"><label>FILE PATH *</label><input type="text" placeholder="C:\Users\finance\Downloads\invoice_2024.exe" value={restoreFileData.filePath} onChange={(e) => setRestoreFileData({...restoreFileData, filePath: e.target.value})} /></div><div className="form-group"><label>RESTORE REASON *</label><input type="text" placeholder="False positive - Legitimate file confirmed" value={restoreFileData.reason} onChange={(e) => setRestoreFileData({...restoreFileData, reason: e.target.value})} /></div></div>
-            <div className="modal-footer"><button className="modal-cancel" onClick={() => setShowReverseModal(false)}>CANCEL</button><button className="modal-confirm" onClick={executeReverseAction}>RESTORE</button></div>
-          </div>
-        </div>
-      )}
-
-      {/* REVERSE MODAL - CLOSE TICKET */}
-      {showReverseModal && pendingAction?.id === "create_ticket" && (
-        <div className="modal-overlay" onClick={() => setShowReverseModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header"><CheckCircle size={20} /><h3>CLOSE TICKET</h3><button className="modal-close" onClick={() => setShowReverseModal(false)}>✕</button></div>
-            <div className="modal-body"><p>Resolve Incident</p><div className="form-group"><label>TICKET ID *</label><input type="text" placeholder="TKT-20251125-045" value={closeTicketData.ticketId} onChange={(e) => setCloseTicketData({...closeTicketData, ticketId: e.target.value})} /></div><div className="form-group"><label>RESOLUTION *</label><div className="radio-group"><label><input type="radio" value="mitigated" checked={closeTicketData.resolution === "mitigated"} onChange={() => setCloseTicketData({...closeTicketData, resolution: "mitigated"})} /> Mitigated</label><label><input type="radio" value="false-positive" checked={closeTicketData.resolution === "false-positive"} onChange={() => setCloseTicketData({...closeTicketData, resolution: "false-positive"})} /> False Positive</label><label><input type="radio" value="no-action" checked={closeTicketData.resolution === "no-action"} onChange={() => setCloseTicketData({...closeTicketData, resolution: "no-action"})} /> No Action Required</label></div></div></div>
-            <div className="modal-footer"><button className="modal-cancel" onClick={() => setShowReverseModal(false)}>CANCEL</button><button className="modal-confirm" onClick={executeReverseAction}>CLOSE</button></div>
-          </div>
-        </div>
-      )}
-
-      {/* STOP SCAN CONFIRMATION MODAL */}
-      {showStopScanModal && scanToStop && (
-        <div className="modal-overlay" onClick={() => setShowStopScanModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header"><Square size={20} /><h3>STOP SCAN CONFIRMATION</h3><button className="modal-close" onClick={() => setShowStopScanModal(false)}>✕</button></div>
-            <div className="modal-body"><p>Are you sure you want to stop this scan?</p><div className="details-box"><div>Scan ID: {scanToStop.id}</div><div>Target: {scanToStop.target}</div><div>Progress: {scanToStop.progress}% completed</div></div><p className="warning"><AlertTriangle size={12} /> Warning: Stopping will leave {100 - scanToStop.progress}% of files unchecked</p><div className="form-group"><label>Reason (Optional):</label><input type="text" placeholder="Performance impact on critical system" value={stopReason} onChange={(e) => setStopReason(e.target.value)} /></div></div>
-            <div className="modal-footer"><button className="modal-cancel" onClick={() => setShowStopScanModal(false)}>CANCEL</button><button className="modal-confirm" onClick={stopScan}>STOP</button></div>
-          </div>
-        </div>
-      )}
-
-      {/* SUCCESS MODAL */}
-      {showSuccessModal && (
-        <div className="modal-overlay" onClick={() => setShowSuccessModal(false)}>
-          <div className="modal-content success-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header success"><CheckCircle size={20} /><h3>SUCCESS</h3></div>
-            <div className="modal-body"><p>{actionResult?.isReverse ? "Reverse operation completed successfully" : `${actionResult?.target} ${pendingAction?.name.toLowerCase()} successfully`}</p>{actionResult?.actionId && <div className="details-box"><div>Action ID: {actionResult.actionId}</div>{actionResult?.resultData?.expiresIn && <div>Block expires in: {actionResult.resultData.expiresIn}</div>}{actionResult?.resultData?.priority && <div>Priority: {actionResult.resultData.priority.toUpperCase()}</div>}</div>}</div>
-            <div className="modal-footer"><button className="modal-confirm success-btn" onClick={() => setShowSuccessModal(false)}>DONE</button></div>
-          </div>
-        </div>
-      )}
-
-      {/* FAILURE MODAL */}
-      {showFailureModal && (
-        <div className="modal-overlay" onClick={() => setShowFailureModal(false)}>
-          <div className="modal-content failure-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header failure"><XCircle size={20} /><h3>FAILURE</h3></div>
-            <div className="modal-body"><p>Failed to {actionResult?.isReverse ? "reverse action" : `${pendingAction?.name.toLowerCase()} ${actionResult?.target || ""}`}</p><div className="details-box error"><div>Error: {actionResult?.error || "Operation failed. Please try again."}</div></div></div>
-            <div className="modal-footer"><button className="modal-confirm retry-btn" onClick={() => { setShowFailureModal(false); if (pendingAction) handleExecuteAction(pendingAction); }}>RETRY</button></div>
-          </div>
-        </div>
-      )}
-
-      <style>{`
+import {useState,useEffect,useMemo} from "react";
+import {useNavigate,useLocation} from "react-router-dom";
+import {Shield,ShieldOff,Lock,Unlock,Terminal,Globe,Wifi,WifiOff,Search,Activity,Clock,CheckCircle,XCircle,AlertCircle,RotateCcw,RefreshCw,ChevronRight,X,Download,Ban} from "lucide-react";
+import {loadDashboard} from "../services/dashboardService";
+import {DEMO_MODE} from "../auth";
+import useAuth from "../useAuth";
+const prefix="intelsoc-unified-workspaces-v2-";
+const catalog=[
+ ["block_ip","Block IP",Ban,"#ff6666","Network","Restrict communication with a validated IP"],
+ ["kill_process","Kill Process",Terminal,"#ffaa44","Process","Request termination of a verified process"],
+ ["lock_user","Lock User",Lock,"#ffcc44","Account","Restrict a compromised local account"],
+ ["isolate_host","Isolate Host",WifiOff,"#a78bfa","Endpoint","Contain an endpoint with management access preserved"],
+ ["sinkhole_domain","Sinkhole Domain",Globe,"#22d3ee","Network","Restrict resolution of a validated domain"],
+ ["scan_endpoint","Scan Endpoint",Search,"#34d399","Scanner","Request a supported security scan"],
+ ["unblock_ip","Unblock IP",ShieldCheckIcon,"#34d399","Reversal","Review an existing IP restriction"],
+ ["unlock_user","Unlock User",Unlock,"#34d399","Reversal","Review an existing account restriction"],
+ ["unisolate_host","Unisolate Host",Wifi,"#34d399","Reversal","Review an existing isolation record"],
+ ["unsinkhole_domain","Unsinkhole Domain",Globe,"#34d399","Reversal","Review an existing domain restriction"]
+];
+function ShieldCheckIcon(props){return <Shield {...props}/>}
+const reversal={block_ip:"unblock_ip",lock_user:"unlock_user",isolate_host:"unisolate_host",sinkhole_domain:"unsinkhole_domain"};
+const names=Object.fromEntries(catalog.map(x=>[x[0],x[1]]));
+const tabs=["Action Catalog","Approvals & Recommendations","Active Responses","Execution History","Reversal Management","Automation Policies"];
+const tones={Pending:"#ffaa44",Recommended:"#a78bfa",Queued:"#60a5fa",Executing:"#22d3ee",Succeeded:"#34d399",Failed:"#ff6666",Unknown:"#94a3b8",Rejected:"#fb7185",Cancelled:"#94a3b8",Reversed:"#a78bfa"};
+const blank={responses:[],devices:[],alerts:[],incidents:[]};
+const fmt=v=>v==null||v===""?"—":String(v);
+const date=v=>Number.isFinite(Date.parse(v))?new Date(v).toLocaleString():"—";
+const read=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(prefix+k));return Array.isArray(v)?v:f}catch{return f}};
+const write=(k,v)=>localStorage.setItem(prefix+k,JSON.stringify(v));
+const status=v=>Object.keys(tones).find(k=>k.toLowerCase()===String(v).toLowerCase())||({running:"Executing",pending_approval:"Pending"})[String(v).toLowerCase()]||"Unknown";
+const norm=r=>({...r,id:r.id||r.response_id||r.action_id,action:r.action||r.action_type,device:r.device||r.hostname,deviceId:r.deviceId||r.device_id,target:r.target||r.target_entity,time:r.time||r.created_at,actor:r.actor||r.requested_by,approvedBy:r.approvedBy||r.approved_by,status:status(r.status)});
+function targetValid(action,v){if(!v||v.length>253||/[\r\n\0]/.test(v))return false;if(action==="block_ip"){if(v.includes(":")){try{return new URL("http://["+v+"]/").hostname.length>2}catch{return false}}return /^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(v)&&v.split(".").every(n=>Number(n)<=255)}if(action==="sinkhole_domain")return v.includes(".")&&v.split(".").every(s=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(s));return true}
+export default function Actions(){
+ const navigate=useNavigate(),location=useLocation(),{currentUser}=useAuth();
+ const [data,setData]=useState(blank),[loading,setLoading]=useState(true),[error,setError]=useState(""),[rev,setRev]=useState(0),[tab,setTab]=useState(tabs[0]),[q,setQ]=useState(""),[stateFilter,setStateFilter]=useState("all"),[actionFilter,setActionFilter]=useState("all"),[page,setPage]=useState(1),[size,setSize]=useState(10),[sort,setSort]=useState(-1),[selected,setSelected]=useState(null),[drawerTab,setDrawerTab]=useState("Overview"),[modal,setModal]=useState(null),[notice,setNotice]=useState("");
+ const canEdit=DEMO_MODE&&["admin","analyst"].includes(currentUser?.role),canApprove=DEMO_MODE&&currentUser?.role==="admin";
+ const refresh=()=>setRev(x=>x+1);
+ useEffect(()=>{let active=true;setLoading(true);setError("");loadDashboard().then(v=>{if(active)setData(v)}).catch(e=>{if(active){setError(e.message);setData(blank)}}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[rev]);
+ useEffect(()=>{const id=setInterval(refresh,30000);return()=>clearInterval(id)},[]);
+ useEffect(()=>{const p=new URLSearchParams(location.search);if(p.get("id"))setSelected(p.get("id"));if(p.get("q")){setQ(p.get("q"));setTab("Execution History")}},[location.search]);
+ useEffect(()=>{const handler=e=>{if(e.key==="Escape"){if(modal)setModal(null);else setSelected(null)}};document.addEventListener("keydown",handler);return()=>document.removeEventListener("keydown",handler)},[modal]);
+ const records=useMemo(()=>data.responses.map(norm),[data]);
+ const detail=records.find(r=>String(r.id)===String(selected));
+ const available=data.devices.filter(d=>String(d.status).toLowerCase()==="online"&&!d.protected);
+ const deviceFor=r=>data.devices.find(d=>r.deviceId&&(d.id||d.device_id)===r.deviceId||d.name===r.device);
+ const eligibleDevice=r=>available.some(d=>d.name===r.device&&(!r.deviceId||(d.id||d.device_id)===r.deviceId));
+ const reversed=r=>records.some(x=>x.reversalOf===r.id&&x.status==="Succeeded");
+ const canReverse=r=>r.status==="Succeeded"&&!!reversal[r.action]&&!records.some(x=>x.reversalOf===r.id&&!["Rejected","Failed","Cancelled"].includes(x.status))&&(DEMO_MODE||r.verified===true||r.postcondition_verified===true);
+ const active=r=>["Queued","Executing"].includes(r.status);
+ const pending=r=>["Pending","Recommended"].includes(r.status);
+ const metrics=[["Pending Approval",Clock,"#ffaa44",r=>r.status==="Pending","Pending","Approvals & Recommendations"],["Executing",Activity,"#22d3ee",r=>r.status==="Executing","Executing","Active Responses"],["Succeeded",CheckCircle,"#34d399",r=>r.status==="Succeeded","Succeeded","Execution History"],["Failed",XCircle,"#ff6666",r=>r.status==="Failed","Failed","Execution History"],["Unknown",AlertCircle,"#94a3b8",r=>r.status==="Unknown","Unknown","Execution History"],["Reversed",RotateCcw,"#a78bfa",r=>r.status==="Reversed"||reversed(r),"Reversed","Execution History"]];
+ const changeTab=t=>{setTab(t);setStateFilter("all");setActionFilter("all");setQ("");setPage(1);setNotice("")};
+ const scoped=records.filter(r=>tab==="Approvals & Recommendations"?pending(r):tab==="Active Responses"?active(r):tab==="Reversal Management"?!!reversal[r.action]&&["Succeeded","Reversed"].includes(r.status)||Object.values(reversal).includes(r.action):true);
+ const filtered=scoped.filter(r=>(stateFilter==="all"||r.status===stateFilter||stateFilter==="Reversed"&&reversed(r))&&(actionFilter==="all"||r.action===actionFilter)&&[r.id,names[r.action],r.device,r.target,r.actor,r.status,r.incident].some(v=>fmt(v).toLowerCase().includes(q.trim().toLowerCase()))).sort((a,b)=>((Date.parse(a.time)||0)-(Date.parse(b.time)||0))*sort);
+ const pages=Math.max(1,Math.ceil(filtered.length/size)),p=Math.min(page,pages),shown=filtered.slice((p-1)*size,p*size);
+ const open=r=>{setSelected(r.id);setDrawerTab("Overview");setNotice("")};
+ const audit=(action,resource,reason)=>write("audits",[{id:"AUD-"+crypto.randomUUID(),time:new Date().toISOString(),actor:currentUser?.name||"Analyst",role:currentUser?.role,action,resource,result:"Recorded",detail:reason},...read("audits",[])]);
+ const persist=(rows,action,id,reason)=>{write("responses",rows);setData(d=>({...d,responses:rows}));audit(action,id,reason)};
+ const request=(action,r=null,parent=null)=>{if(!canEdit)return;setNotice("");setModal({kind:"request",action,device:parent?.device||r?.device||"",target:parent?.target||(r?.target==="Process identity"?"":r?.target)||"",incident:r?.incident==="—"?"":r?.incident||parent?.incident||"",alert:r?.alert||parent?.alert||"",recommendation:r?.id||"",parent,reason:"",confirmed:false,pid:"",processStart:"",executable:"",scope:"quick"})};
+ const decision=(r,operation)=>{setNotice("");setModal({kind:"decision",record:r,operation,reason:"",confirmed:false})};
+ const submit=e=>{e.preventDefault();if(!modal?.confirmed||!modal.reason.trim()||!canEdit)return;try{const all=read("responses",data.responses);if(modal.kind==="decision"){const old=all.find(x=>String(x.id)===String(modal.record.id)),r=old&&norm(old);if(!r)throw Error("Response record no longer exists.");const op=modal.operation;if(op==="approve"&&(!canApprove||r.status!=="Pending"||!eligibleDevice(r)))throw Error("Approval requires an administrator and an eligible endpoint.");if(op==="reject"&&(!canApprove||!pending(r)))throw Error("Rejection is not available.");if(op==="cancel"&&r.status!=="Queued")throw Error("Only locally queued requests can be cancelled.");const next=op==="approve"?"Queued":op==="reject"?"Rejected":"Cancelled";const updated={...old,status:next,...(op==="approve"?{approvedBy:currentUser.name,approvedAt:new Date().toISOString()}:{}),result:op==="approve"?"Local approval recorded; awaiting backend dispatch":"Local decision recorded",history:[...(old.history||[]),{time:new Date().toISOString(),action:next,actor:currentUser.name,reason:modal.reason.trim()}]};persist(all.map(x=>x.id===old.id?updated:x),op+" response",old.id,modal.reason.trim());setNotice("Decision recorded locally. No endpoint contacted.");}else{const dev=available.find(d=>d.name===modal.device);if(!dev)throw Error("Select an online, non-protected endpoint.");let target=modal.action==="isolate_host"?dev.name:modal.action==="scan_endpoint"?modal.scope:modal.action==="kill_process"?modal.pid:modal.target.trim();if(!targetValid(modal.action,target))throw Error("Enter a valid action target.");if(modal.action==="kill_process"&&(!/^[1-9]\d*$/.test(modal.pid)||!modal.processStart.trim()||!modal.executable.trim()))throw Error("PID, process start time and executable evidence are required.");if(modal.parent){const parent=all.find(x=>x.id===modal.parent.id);if(!parent||status(parent.status)!=="Succeeded"||reversal[parent.action]!==modal.action||parent.device!==dev.name||all.some(x=>x.reversalOf===parent.id&&!["Rejected","Failed","Cancelled"].includes(status(x.status))))throw Error("Original response is not eligible for reversal.");target=parent.target;}const id="RSP-"+crypto.randomUUID(),entry={id,action:modal.action,device:dev.name,deviceId:dev.id||dev.device_id,target,incident:modal.incident||"—",alert:modal.alert||undefined,reversalOf:modal.parent?.id,recommendationId:modal.recommendation||undefined,mode:"Manual",status:"Pending",time:new Date().toISOString(),actor:currentUser.name,reason:modal.reason.trim(),notes:[],parameters:modal.action==="kill_process"?{pid:Number(modal.pid),process_start:modal.processStart,executable:modal.executable}:modal.action==="scan_endpoint"?{scope:modal.scope}:undefined,result:"Awaiting authorization; no endpoint contacted"};persist([entry,...all],"Request response",id,entry.reason);setTab("Approvals & Recommendations");setStateFilter("all");setQ("");setPage(1);setSelected(id);setDrawerTab("Overview");setNotice("Pending request recorded locally. No endpoint contacted.");}setModal(null)}catch(e){setNotice(e.message)}};
+ const btn=(label,fn,disabled=false)=><button type="button" className="reverse-btn" disabled={disabled} onClick={fn}>{label}</button>;
+ const badge=r=><span className="status-badge" style={{color:tones[r.status]||tones.Unknown,background:(tones[r.status]||tones.Unknown)+"15"}}>{r.status}</span>;
+ const fields=items=><dl className="rc-fields">{items.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{fmt(v)}</dd></div>)}</dl>;
+ const exportRows=()=>{const rows=filtered.map(r=>({id:r.id,action:r.action,endpoint:r.device,target:r.target,status:r.status,mode:r.mode,requested_by:r.actor,approved_by:r.approvedBy,time:r.time}));const url=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="intelsoc-responses.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+ const controls=r=><div className="rc-buttons">{btn("View",()=>open(r))}{r.status==="Recommended"&&btn("Create request",()=>request(r.action,r),!canEdit)}{r.status==="Pending"&&btn("Approve",()=>decision(r,"approve"),!canApprove)}{pending(r)&&btn("Reject",()=>decision(r,"reject"),!canApprove)}{r.status==="Queued"&&btn("Cancel",()=>decision(r,"cancel"),!canEdit)}{canReverse(r)&&btn(names[reversal[r.action]],()=>request(reversal[r.action],null,r),!canEdit)}</div>;
+ return (
+ <div className="actions-container"><div className="actions-main">
+ <div className="actions-header"><div><h1 className="actions-title">RESPONSE CENTER</h1><p className="actions-subtitle">SSH-based security response and execution management</p></div><button className="reverse-btn" disabled={loading} onClick={refresh}><RefreshCw size={12}/> Refresh</button></div>
+ {DEMO_MODE&&<p className="rc-notice">Local workspace · backend not connected · response requests do not execute on endpoints</p>}{error&&<p role="alert" className="rc-notice">{error} {btn("Retry",refresh)}</p>}
+ <div className="rc-kpis">{metrics.map(([label,Icon,color,test,st,t])=><button className="rc-kpi action-card" key={label} onClick={()=>{changeTab(t);setStateFilter(st)}}><div className="action-card-icon" style={{color,background:color+"15"}}><Icon size={19}/></div><div><strong>{loading&&!records.length||error?"—":records.filter(test).length}</strong><small>{label}</small></div></button>)}</div>
+ <div className="rc-tabs" role="tablist">{tabs.map(t=><button role="tab" aria-selected={tab===t} key={t} className={tab===t?"active":""} onClick={()=>changeTab(t)}>{t}</button>)}</div>
+ {tab==="Action Catalog"?<div className="section"><div className="section-header"><h2>QUICK RESPONSE</h2><p>Configure a response request for manual authorization</p></div><div className="actions-grid">{catalog.slice(0,6).map(([id,label,Icon,color,category,desc])=><button className="action-card" key={id} onClick={()=>request(id)} disabled={!canEdit}><div className="action-card-icon" style={{color,background:color+"15"}}><Icon size={20}/></div><div className="action-card-info"><h4>{label}</h4><p>{desc}</p><span className="action-category">{category}</span></div><span className="action-card-execute"><ChevronRight size={14}/></span></button>)}</div><div className="section-header rc-reversal-head"><h2>REVERSAL ACTIONS</h2><p>Linked to eligible original containment records</p></div><div className="actions-grid rc-reversals">{catalog.slice(6).map(([id,label,Icon,color,category,desc])=><button key={id} className="action-card" onClick={()=>{changeTab("Reversal Management");setActionFilter(Object.keys(reversal).find(k=>reversal[k]===id)||"all")}}><div className="action-card-icon" style={{color,background:color+"15"}}><Icon size={20}/></div><div className="action-card-info"><h4>{label}</h4><p>{desc}</p></div><ChevronRight size={14}/></button>)}</div></div>:tab==="Automation Policies"?<section className="action-card rc-policy"><div className="section-header"><h2>RESPONSE AUTHORIZATION POLICY</h2><p>Read-only project policy reference; live policy state requires backend verification.</p></div>{fields([["Automatic response",DEMO_MODE?"Disabled in local workspace":"Not verified"],["Conditional future automation","Block IP only"],["Other primary actions","Manual authorization"],["Protected endpoints","Excluded from local requests"],["Execution","Backend authorization required"],["Reversal","Linked successful original action"],["Policy changes","Not available from this frontend"]])}</section>:<>
+ {tab==="Active Responses"&&<section className="section"><div className="section-header"><h2>ACTIVE ENDPOINT SCANS</h2><p>Scanner progress and completion evidence when available</p></div><div className="active-scans-container">{records.filter(r=>r.action==="scan_endpoint"&&active(r)).length?records.filter(r=>r.action==="scan_endpoint"&&active(r)).map(r=><div className="scan-card" key={r.id}><div className="scan-header">{r.id} {badge(r)}</div><div className="scan-details"><div>Endpoint: {fmt(r.device)}</div><div>Scanner: {fmt(r.scanner|| (deviceFor(r)?.platform==="Windows"?"Microsoft Defender":deviceFor(r)?.platform==="Linux"?"ClamAV":null))}</div><div>Scope: {fmt(r.parameters?.scope||r.target)}</div><div>Progress: {typeof r.progress==="number"&&r.progress>=0&&r.progress<=100?r.progress+"%":"Not reported"}{typeof r.progress==="number"&&r.progress>=0&&r.progress<=100&&<div className="progress-bar"><div className="progress-fill" style={{width:r.progress+"%"}}/></div>}</div><div>Threats found: {fmt(r.threats_found)}</div><div>Result: {fmt(r.result)}</div></div>{btn("View evidence",()=>open(r))}</div>):<p className="rc-notice">No queued or executing scans in the available records.</p>}</div></section>}
+ <div className="section"><div className="section-header"><h2>{tab.toUpperCase()}</h2><p>Review recorded responses and their lifecycle</p></div><div className="rc-toolbar"><div className="rc-search"><Search size={14}/><input aria-label="Search responses" placeholder="Search response, endpoint or target..." value={q} onChange={e=>{setQ(e.target.value);setPage(1)}}/></div><select aria-label="Status" value={stateFilter} onChange={e=>{setStateFilter(e.target.value);setPage(1)}}><option value="all">All statuses</option>{Object.keys(tones).map(x=><option key={x}>{x}</option>)}</select><select aria-label="Action" value={actionFilter} onChange={e=>{setActionFilter(e.target.value);setPage(1)}}><option value="all">All actions</option>{catalog.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>{btn("Export JSON",exportRows)}{btn("Reset",()=>{setQ("");setStateFilter("all");setActionFilter("all");setPage(1)})}</div>
+ <div className="history-table-wrapper"><table className="history-table"><thead><tr>{["Response ID","Action","Endpoint","Target","Mode","Requested by","Approved by","Timestamp","Status","Controls"].map(l=><th key={l}>{l==="Timestamp"?<button className="rc-sort" onClick={()=>{setSort(s=>-s);setPage(1)}}>Timestamp {sort===-1?"↓":"↑"}</button>:l}</th>)}</tr></thead><tbody>{shown.length?shown.map(r=><tr key={r.id}><td><code>{r.id}</code></td><td>{names[r.action]||fmt(r.action)}</td><td>{fmt(r.device)}</td><td>{fmt(r.target)}</td><td>{fmt(r.mode)}</td><td>{fmt(r.actor)}</td><td>{fmt(r.approvedBy)}</td><td>{date(r.time)}</td><td>{badge(r)}</td><td>{controls(r)}</td></tr>):<tr><td colSpan={10} className="rc-empty">{loading?"Loading response records...":error?"Response records unavailable.":"No matching response records."}</td></tr>}</tbody></table></div><div className="rc-toolbar rc-pagination"><span>{filtered.length} records</span><select aria-label="Page size" value={size} onChange={e=>{setSize(Number(e.target.value));setPage(1)}}>{[10,25,50].map(v=><option key={v}>{v}</option>)}</select>{btn("Previous",()=>setPage(p-1),p===1)}<span>{p} / {pages}</span>{btn("Next",()=>setPage(p+1),p===pages)}</div></div></>}
+ {notice&&!modal&&!detail&&<p role="status" className="rc-notice">{notice}</p>}<div className="actions-footer">Security orchestration | Manual authorization | Verified execution evidence</div></div>
+ {detail&&<div className="rc-overlay" onClick={()=>setSelected(null)}><aside className="rc-drawer" role="dialog" aria-modal="true" aria-label="Response details" onClick={e=>e.stopPropagation()}><header className="rc-drawer-head"><div><h2>{names[detail.action]||detail.action}</h2><p>{detail.id} · {badge(detail)}</p></div><button className="reverse-btn" aria-label="Close" onClick={()=>setSelected(null)}><X size={18}/></button></header><div className="rc-tabs">{["Overview","Authorization","Execution","Evidence","Timeline"].map(t=><button key={t} className={drawerTab===t?"active":""} onClick={()=>setDrawerTab(t)}>{t}</button>)}</div><div className="rc-drawer-body">
+ {drawerTab==="Overview"&&<>{fields([["Response ID",detail.id],["Action",names[detail.action]],["Endpoint",detail.device],["Target",detail.target],["Mode",detail.mode],["Justification",detail.reason],["Created",date(detail.time)],["Incident",detail.incident],["Alert",detail.alert],["Original response",detail.reversalOf]])}{detail.alert&&btn("Open alert",()=>navigate("/alerts?id="+encodeURIComponent(detail.alert)))}{detail.incident&&detail.incident!=="—"&&btn("Open incident",()=>navigate("/incidents?id="+encodeURIComponent(detail.incident)))}</>}
+ {drawerTab==="Authorization"&&fields([["Requested by",detail.actor],["Approved by",detail.approvedBy],["Approved at",date(detail.approvedAt||detail.approved_at)],["Status",detail.status],["Authorization reference",detail.authorization_id]])}
+ {drawerTab==="Execution"&&<>{fields([["Transport","SSH-based project architecture"],["Status",detail.status],["Attempt ID",detail.attempt_id],["Started",date(detail.started_at)],["Finished",date(detail.completed_at)],["Result",detail.result],["Error",detail.error]])}{detail.parameters&&<pre>{JSON.stringify(detail.parameters,null,2)}</pre>}</>}
+ {drawerTab==="Evidence"&&<>{fields([["Verification",DEMO_MODE?"No real endpoint evidence":detail.verified===true||detail.postcondition_verified===true?"Verified":"Not verified"],["Evidence reference",detail.evidence_id]])}{!DEMO_MODE&&detail.evidence?<pre>{JSON.stringify(detail.evidence,null,2)}</pre>:<p className="rc-notice">Independent execution evidence is not available.</p>}</>}
+ {drawerTab==="Timeline"&&<>{fields([["Request created",date(detail.time)],["Current recorded status",detail.status]])}{(detail.history||[]).map((x,i)=><div className="rc-timeline" key={i}>{date(x.time)} · {x.action} · {fmt(x.actor)}<p>{fmt(x.reason)}</p></div>)}</>}
+ <div className="rc-buttons rc-detail-controls">{controls(detail)}</div>{notice&&!modal&&<p role="status" className="rc-notice">{notice}</p>}</div></aside></div>}
+ {modal&&<div className="modal-overlay rc-modal" onClick={()=>setModal(null)}><form className="modal-content" role="dialog" aria-modal="true" onSubmit={submit} onClick={e=>e.stopPropagation()}><div className="modal-header"><Shield size={20}/><h3>{modal.kind==="request"?names[modal.action]:"Review "+modal.operation}</h3><button type="button" className="modal-close" aria-label="Close" onClick={()=>setModal(null)}>×</button></div><div className="modal-body"><p>Local record only. Endpoint execution requires backend authorization.</p>
+ {modal.kind==="request"?<><div className="form-group"><label>ENDPOINT<select required value={modal.device} disabled={!!modal.parent} onChange={e=>setModal(m=>({...m,device:e.target.value}))}><option value="">Select registered endpoint</option>{available.map(d=><option key={d.id||d.device_id}>{d.name}</option>)}</select></label></div>
+ {modal.parent?<div className="form-group"><label>ORIGINAL RESPONSE<input readOnly value={modal.parent.id+" · "+modal.parent.target}/></label></div>:modal.action==="kill_process"?<><div className="form-group"><label>PID<input required inputMode="numeric" value={modal.pid} onChange={e=>setModal(m=>({...m,pid:e.target.value}))}/></label></div><div className="form-group"><label>PROCESS START TIME<input required value={modal.processStart} onChange={e=>setModal(m=>({...m,processStart:e.target.value}))}/></label></div><div className="form-group"><label>EXECUTABLE IDENTITY<input required value={modal.executable} onChange={e=>setModal(m=>({...m,executable:e.target.value}))}/></label></div></>:modal.action==="scan_endpoint"?<div className="form-group"><label>SCAN SCOPE<select value={modal.scope} onChange={e=>setModal(m=>({...m,scope:e.target.value}))}><option value="quick">Quick (requested)</option><option value="full">Full (requested)</option></select></label></div>:modal.action==="isolate_host"?<p>Containment requires verified management connectivity and a recovery plan at the backend.</p>:<div className="form-group"><label>{modal.action==="block_ip"?"IP ADDRESS":modal.action==="lock_user"?"LOCAL USER ACCOUNT":"DOMAIN"}<input required value={modal.target} onChange={e=>setModal(m=>({...m,target:e.target.value}))}/></label></div>}
+ <div className="form-group"><label>RELATED INCIDENT<select value={modal.incident} onChange={e=>setModal(m=>({...m,incident:e.target.value}))}><option value="">None</option>{data.incidents.map(x=><option key={x.id} value={x.id}>{x.id} · {x.title}</option>)}</select></label></div></>:fields([["Response",modal.record.id],["Action",names[modal.record.action]],["Endpoint",modal.record.device],["Target",modal.record.target]])}
+ <div className="form-group"><label>JUSTIFICATION<textarea required rows={3} value={modal.reason} onChange={e=>setModal(m=>({...m,reason:e.target.value}))}/></label></div><label className="rc-confirm"><input type="checkbox" checked={modal.confirmed} onChange={e=>setModal(m=>({...m,confirmed:e.target.checked}))}/> I reviewed the target and potential impact.</label>{notice&&<p role="alert" className="rc-notice">{notice}</p>}</div><div className="modal-footer"><button type="button" className="modal-cancel" onClick={()=>setModal(null)}>Cancel</button><button className="modal-confirm" type="submit" disabled={!modal.confirmed||!modal.reason.trim()}>{modal.kind==="request"?"Request Response":"Confirm decision"}</button></div></form></div>}
+<style>{`
         * { margin: 0; padding: 0; box-sizing: border-box; }
         
         :root {
@@ -720,7 +106,6 @@ export default function Actions() {
         
         .header-stats { display: flex; gap: 10px; align-items: center; }
         .stat-badge { background: hsla(187, 94%, 43%, 0.08); border: 1px solid hsla(187, 94%, 43%, 0.15); padding: 6px 14px; border-radius: 40px; font-size: 11px; color: hsl(187 94% 43%); display: flex; align-items: center; gap: 6px; }
-        .new-playbook-btn { background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%); border: none; padding: 6px 18px; border-radius: 40px; color: #050508; font-weight: 600; font-size: 11px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
         
         .loading-indicator { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: hsl(220 9% 60%); font-size: 11px; }
         .spinner { animation: spin 1s linear infinite; }
@@ -753,24 +138,9 @@ export default function Actions() {
         .scans-actions { display: flex; gap: 10px; margin-top: 12px; }
         .scans-action-btn { background: hsla(187, 94%, 43%, 0.08); border: 1px solid hsla(187, 94%, 43%, 0.15); padding: 6px 12px; border-radius: 20px; color: hsl(187 94% 43%); font-size: 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
         
-        .playbooks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
-        .playbook-card { background: linear-gradient(145deg, hsl(220 18% 8%), hsl(220 18% 6%)); backdrop-filter: blur(10px); border: 1px solid hsl(220 14% 18%); border-radius: 14px; padding: 14px; transition: all 0.3s ease; }
-        .playbook-card:hover { border-color: hsla(187, 94%, 43%, 0.3); transform: translateY(-2px); }
-        .playbook-card.inactive { opacity: 0.6; }
-        .playbook-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-        .playbook-icon { color: hsl(187 94% 43%); }
-        .playbook-info h4 { font-size: 13px; font-weight: 600; color: hsl(0 0% 98%); }
-        .playbook-info p { font-size: 9px; color: hsl(220 9% 60%); }
-        .playbook-status { margin-left: auto; padding: 2px 8px; border-radius: 20px; font-size: 8px; font-family: 'SF Mono', monospace; }
-        .playbook-status.active { background: rgba(68,170,68,0.15); color: #66ff66; }
-        .playbook-status.inactive { background: rgba(136,136,136,0.15); color: #aaa; }
-        .playbook-actions { margin-bottom: 10px; }
-        .playbook-actions strong { font-size: 9px; color: hsl(220 9% 60%); display: block; margin-bottom: 5px; }
         .action-tags { display: flex; flex-wrap: wrap; gap: 5px; }
         .action-tag { background: hsla(187, 94%, 43%, 0.08); padding: 2px 6px; border-radius: 20px; font-size: 8px; color: hsl(187 94% 43%); display: inline-flex; align-items: center; gap: 3px; }
-        .playbook-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid hsla(187, 94%, 43%, 0.08); }
         .last-run { font-size: 8px; color: hsl(220 9% 46%); display: flex; align-items: center; gap: 3px; }
-        .run-playbook-btn { background: hsla(187, 94%, 43%, 0.08); border: 1px solid hsla(187, 94%, 43%, 0.15); padding: 3px 10px; border-radius: 20px; color: hsl(187 94% 43%); font-size: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
         
         .history-table-wrapper { overflow-x: auto; background: linear-gradient(145deg, hsl(220 18% 8%), hsl(220 18% 6%)); border: 1px solid hsl(220 14% 18%); border-radius: 14px; }
         .history-table { width: 100%; border-collapse: collapse; font-size: 11px; min-width: 800px; }
@@ -813,8 +183,57 @@ export default function Actions() {
         .actions-footer { text-align: center; padding: 20px 0 8px; font-size: 9px; font-family: 'SF Mono', monospace; color: hsl(220 9% 46%); border-top: 1px solid hsla(187, 94%, 43%, 0.08); }
         
         @media (max-width: 1024px) { .actions-main { padding: 16px; } .actions-grid { grid-template-columns: 1fr; } }
-        @media (max-width: 768px) { .actions-header { flex-direction: column; align-items: flex-start; } .playbooks-grid { grid-template-columns: 1fr; } }
-      `}</style>
-    </div>
-  );
+      
+.app-layout .page-content .actions-container,.app-layout .page-content .actions-main{background:transparent!important;}
+.actions-main{min-width:0;}
+.app-layout .page-content .actions-container :is(.action-card,.history-table-wrapper,.active-scans-container,.scan-card){background:var(--soc-glass)!important;backdrop-filter:none!important;box-shadow:none;}
+.app-layout .page-content .actions-container :is(.action-card,.scan-card):hover{background:var(--soc-glass-hover)!important;border-color:#00bcd459;}
+.actions-container .rc-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:20px;}
+.actions-container .rc-kpi{min-width:0;min-height:84px;padding:14px 10px;gap:8px;text-align:left;}
+.actions-container .rc-kpi .action-card-icon{width:34px;height:34px;}
+.actions-container .rc-kpi strong{font-size:14px;display:block;color:var(--soc-text);}
+.actions-container .rc-kpi small{display:block;font-size:9px;text-transform:uppercase;color:var(--soc-muted);overflow-wrap:anywhere;}
+.actions-container .actions-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+.actions-container .rc-reversals{grid-template-columns:repeat(2,minmax(0,1fr));}
+.actions-container .action-card{text-align:left;min-width:0;}
+.actions-container .rc-reversal-head{margin-top:24px;}
+.actions-container .rc-tabs{display:flex;flex-wrap:wrap;gap:14px;border-bottom:1px solid var(--soc-border);margin-bottom:20px;}
+.actions-container .rc-tabs button{border:0;border-bottom:2px solid transparent;color:var(--soc-muted);background:none;padding:12px 4px;font-size:11px;cursor:pointer;}
+.actions-container .rc-tabs button.active{color:var(--soc-accent);border-color:var(--soc-accent);}
+.actions-container .rc-notice{font:11px 'SF Mono',monospace;color:var(--soc-muted);margin:8px 0 14px;}
+.actions-container .rc-toolbar,.actions-container .rc-buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.actions-container .rc-toolbar select,.actions-container .rc-search{background:var(--soc-control);color:var(--soc-text);border:1px solid var(--soc-border);border-radius:30px;padding:8px 12px;font-size:11px;}
+.actions-container .rc-search{display:flex;align-items:center;gap:8px;flex:1;min-width:180px;}
+.actions-container .rc-search input{background:transparent;border:0;outline:0;color:var(--soc-text);width:100%;font-size:11px;}
+.actions-container .rc-pagination{justify-content:flex-end;margin-top:14px;font-size:11px;}
+.actions-container .rc-pagination>span:first-child{margin-right:auto;}
+.actions-container .history-table{min-width:1000px;}
+.actions-container .history-table tr:hover{background:var(--soc-glass-hover);}
+.actions-container .rc-sort{background:none;color:inherit;border:0;font:inherit;cursor:pointer;}
+.actions-container .rc-empty{text-align:center;padding:30px;}
+.actions-container .rc-policy{display:block;cursor:default;padding:20px;}
+.actions-container .rc-policy:hover{transform:none;}
+.actions-container .rc-fields>div{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--soc-border);font-size:12px;}
+.actions-container .rc-fields dt{color:var(--soc-muted);}
+.actions-container .rc-fields dd{margin:0;text-align:right;min-width:0;overflow-wrap:anywhere;}
+.actions-container button:disabled{opacity:.5;cursor:not-allowed;}
+.rc-overlay{position:fixed;inset:0;background:#0008;z-index:10000;display:flex;justify-content:flex-end;}
+.rc-drawer{width:min(650px,100vw);height:100%;background:#0d151e;color:var(--soc-text);border-left:1px solid var(--soc-border);display:flex;flex-direction:column;animation:rc-slide .24s ease-out;}
+@keyframes rc-slide{from{transform:translateX(100%)}to{transform:translateX(0)}}
+.rc-drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:24px;}
+.rc-drawer .rc-tabs{padding:0 20px;margin-bottom:0;}
+.rc-drawer-body{flex:1;overflow:auto;padding:20px 24px;font-size:12px;}
+.rc-drawer-body pre{white-space:pre-wrap;overflow-wrap:anywhere;}
+.rc-detail-controls{margin-top:20px;}
+.rc-timeline{padding:12px 0;border-bottom:1px solid var(--soc-border);}
+.actions-container .rc-modal{z-index:10001;}
+.actions-container .rc-modal .modal-content{max-height:90vh;overflow:auto;}
+.actions-container .rc-confirm{display:flex;align-items:center;gap:8px;font-size:11px;}
+.app-layout[data-soc-theme="light"] .rc-drawer{background:#f4f8fa;}
+@media(max-width:1000px){.actions-container .rc-kpis{grid-template-columns:repeat(3,minmax(0,1fr));}.actions-container .actions-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:650px){.actions-container .rc-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.actions-container .actions-grid{grid-template-columns:1fr;}}
+@media(prefers-reduced-motion:reduce){.rc-drawer{animation:none;}}
+`}</style>
+ </div>
+ );
 }
