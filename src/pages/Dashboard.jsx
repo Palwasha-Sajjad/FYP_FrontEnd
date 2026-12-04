@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { loadDashboard, aggregateDashboard } from "../services/dashboardService";
 import {
   TrendingUp,
+  FileSearch,
+  Brain,
   AlertTriangle,
   Shield,
   ShieldAlert,
@@ -47,6 +49,15 @@ export default function Dashboard() {
   const summary=useMemo(()=>aggregateDashboard(data||empty,selectedTimeRange,lastThreatSync?.getTime()||Date.now()),[data,selectedTimeRange,lastThreatSync]);
   const {stats,recentAlerts,topAttackers,threatTypes,severityDonutData,totalIncidents,funnel}=summary;
   const threatActivity=summary.activity.map(x=>x.value);
+  const trendFor=(key,preferIncrease)=>{
+    const current=stats[key],previous=summary.previousStats[key];
+    if(!data||previous==null)return {text:"—",tone:"neutral",hint:"Historical comparison unavailable"};
+    const delta=current-previous,arrow=delta>0?"↑":delta<0?"↓":"";
+    const tone=delta===0?"neutral":((delta>0)===preferIncrease?"up":"down");
+    return {text:delta===0?"0%":previous===0?arrow+Math.abs(delta):arrow+Math.round(Math.abs(delta)/previous*100)+"%",tone,hint:current+" vs "+previous+" in previous comparable period"};
+  };
+  const shortThreatLabel=(label)=>({"SSH brute-force attempt":"SSH Brute Force","Failed login correlation":"Failed Logins","Suspicious PowerShell execution":"PowerShell","Suspicious process creation":"Process Activity","SSH failed then successful login":"SSH Login Pattern","Repeated sudo authentication failures":"Sudo Failures","Repeated Windows failed logons":"Windows Logons","Potential account compromise":"Account Compromise"}[label]||label);
+
   const remediationChartData=summary.remediation;
   const casesOpened=remediationChartData.map(x=>x.opened),casesClosed=remediationChartData.map(x=>x.closed);
   const trafficChartData=summary.traffic,maliciousTraffic=trafficChartData.map(x=>x.malicious),benignTraffic=trafficChartData.map(x=>x.benign);
@@ -179,12 +190,12 @@ export default function Dashboard() {
         {/* ROW 1: Stats Grid */}
         <div className="stats-grid">
           {[
-            { icon: <BarChart3 size={20} strokeWidth={1.5} />, value: display(stats.totalLogs.toLocaleString()), label: "Security Events", path:"/logs" },
-            { icon: <AlertTriangle size={20} strokeWidth={1.5} />, value: display(stats.alerts), label: "Active Alerts", path:"/alerts" },
-            { icon: <ShieldAlert size={20} strokeWidth={1.5} />, value: display(stats.highRisk), label: "High-Risk Alerts", path:"/risk" },
-            { icon: <Shield size={20} strokeWidth={1.5} />, value: display(stats.blockedIPs), label: "Successful Responses", path:"/actions" },
-            { icon: <Clock size={20} strokeWidth={1.5} />, value: display(stats.avgResponseTime), label: "Online Endpoints", path:"/endpoints" },
-            { icon: <Activity size={20} strokeWidth={1.5} />, value: display(stats.activeIncidents), label: "Active Incidents", path:"/incidents" },
+            { icon: <BarChart3 size={20} strokeWidth={1.5} />, value: display(stats.totalLogs.toLocaleString()), label: "Security Events", path:"/logs", trend:trendFor("totalLogs",true) },
+            { icon: <AlertTriangle size={20} strokeWidth={1.5} />, value: display(stats.alerts), label: "Active Alerts", path:"/alerts", trend:trendFor("alerts",false) },
+            { icon: <ShieldAlert size={20} strokeWidth={1.5} />, value: display(stats.highRisk), label: "High-Risk Alerts", path:"/risk", trend:trendFor("highRisk",false) },
+            { icon: <Shield size={20} strokeWidth={1.5} />, value: display(stats.blockedIPs), label: "Successful Responses", path:"/actions", trend:trendFor("blockedIPs",true) },
+            { icon: <Clock size={20} strokeWidth={1.5} />, value: display(stats.avgResponseTime), label: "Online Endpoints", path:"/endpoints", trend:trendFor("avgResponseTime",true) },
+            { icon: <Activity size={20} strokeWidth={1.5} />, value: display(stats.activeIncidents), label: "Active Incidents", path:"/incidents", trend:trendFor("activeIncidents",false) },
           ].map((s, i) => (
             <div key={i} className="stat-card" {...activate(()=>go(s.path))}>
               <div className="stat-icon">{s.icon}</div>
@@ -192,6 +203,7 @@ export default function Dashboard() {
                 <span className="stat-value">{s.value}</span>
                 <span className="stat-label">{s.label}</span>
               </div>
+              <span className={`stat-trend ${s.trend.tone}`} title={s.trend.hint}>{s.trend.text}</span>
               
             </div>
           ))}
@@ -423,7 +435,7 @@ export default function Dashboard() {
                   <div key={idx} className="legend-item-right">
                     <span style={{ display: "inline-block", width: "18px", height: "3px", borderRadius: "2px", background: donutColors[idx % donutColors.length], flexShrink: 0 }} />
                     <div className="legend-text">
-                      <span className="legend-type" title={item.type}>{item.type}</span>
+                      <span className="legend-type" title={item.type}>{shortThreatLabel(item.type)}</span>
                       <div className="legend-stats">
                         <span className="legend-count">{item.count.toLocaleString()}</span>
                         <span className="legend-pct">({item.percentage}%)</span>
@@ -437,7 +449,7 @@ export default function Dashboard() {
               <div className="summary-item">
                 <span className="summary-label">Top Category:</span>
                 <span className="summary-value" style={{ color: "#ff6b35" }}>
-                  {threatTypes[0]?.type || "—"}
+                  {threatTypes[0]?shortThreatLabel(threatTypes[0].type):"—"}
                 </span>
               </div>
             </div>
@@ -448,7 +460,7 @@ export default function Dashboard() {
             <div className="chart-header">
               <h3>INCIDENT COUNT BY SEVERITY</h3>
             </div>
-            <div className="severity-donut-layout" style={{ paddingTop: "20px" }}>
+            <div className="severity-donut-layout">
               <div className="severity-donut-container donut-container">
                 {(() => {
                   const total = severityDonutData.reduce((sum, t) => sum + t.count, 0);
@@ -735,34 +747,23 @@ export default function Dashboard() {
           <div className="ai-summary-card" {...activate(()=>go("/anomalies"))}>
             <div className="card-header">
               <h3>AI INTELLIGENCE</h3>
-              <span className="badge green">DEEP LEARNING</span>
+              <span className="badge green">LAnoBERT</span>
             </div>
             <div className="ai-insights">
-              <div className="insight-item">
-                <div className="insight-icon">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" />
-                  </svg>
+              {[
+                {icon:FileSearch,label:"Analyzed Events",value:summary.analyzedEvents??"—",detail:"Events processed by the model",color:"#00D1FF"},
+                {icon:Activity,label:"Detected Anomalies",value:display(summary.anomalies.length),detail:"Recorded anomaly findings",color:"#00D1FF"},
+                {icon:AlertTriangle,label:"High-Score Anomalies",value:display(summary.anomalies.filter(a=>Number(a.score)>=0.8).length),detail:"Anomaly score ≥ 0.8",color:"#ffb547"},
+                {icon:Brain,label:"Average Anomaly Score",value:summary.anomalies.length?(sum(summary.anomalies.map(a=>Number(a.score)||0))/summary.anomalies.length).toFixed(2):"—",detail:"Mean across recorded findings",color:"#c084fc"},
+              ].map(({icon:Icon,label,value,detail,color})=>(
+                <div key={label} className="insight-item">
+                  <div className="insight-icon" style={{color,background:color+"15"}}><Icon size={18} strokeWidth={1.5}/></div>
+                  <div className="insight-copy"><strong>{label}</strong><p>{detail}</p></div>
+                  <span className="insight-value" style={{color}}>{value}</span>
                 </div>
-                <div><strong>Anomaly Detected</strong><p>{display(summary.anomalies.length)} anomaly findings</p></div>
-              </div>
-              <div className="insight-item">
-                <div className="insight-icon">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M2 12h4M22 12h-4M12 2v4M12 22v-4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83" />
-                  </svg>
-                </div>
-                <div><strong>Threat Correlation</strong><p>{display(summary.anomalies.filter(a=>a.score>=0.8).length)} scores ≥ 0.8</p></div>
-              </div>
-              <div className="insight-item">
-                <div className="insight-icon">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83" /><circle cx="12" cy="12" r="3" />
-                  </svg>
-                </div>
-                <div><strong>Risk Score</strong><p>Mean anomaly score: {summary.anomalies.length?(sum(summary.anomalies.map(a=>Number(a.score)||0))/summary.anomalies.length).toFixed(2):"—"}</p></div>
-              </div>
+              ))}
             </div>
+            <div className="ai-insight-link">View AI Anomaly Detection <span>→</span></div>
           </div>
         </div>
 
@@ -1065,16 +1066,34 @@ export default function Dashboard() {
   .dashboard-main [role="button"]:focus-visible {outline:2px solid #00d1ff;outline-offset:3px;}
   .dashboard-main .dashboard-pair > * {min-width:0;}
   @media (max-width: 900px) {.dashboard-main .dashboard-pair {grid-template-columns:1fr!important;}}
+  .dashboard-main .stats-grid {grid-template-columns:repeat(6,minmax(0,1fr));}
+  .dashboard-main .stat-card {min-width:0;gap:8px;}
+  .dashboard-main .stat-info {min-width:0;}
+  .dashboard-main .stat-icon {flex-shrink:0;}
+  .dashboard-main .stat-trend {flex-shrink:0;white-space:nowrap;padding:2px 5px;}
+  .dashboard-main .stat-trend.neutral {background:#8494a215;color:var(--soc-muted,#8494a2);}
+  .dashboard-main .stat-label {overflow-wrap:normal;}
+  .dashboard-main .ai-summary-card {display:flex;flex-direction:column;min-width:0;}
+  .dashboard-main .ai-insights {flex:1;display:grid;grid-template-rows:repeat(4,minmax(58px,1fr));gap:0;}
+  .dashboard-main .ai-insights .insight-item {align-items:center;gap:10px;padding:12px 0;}
+  .dashboard-main .ai-insights .insight-icon {width:36px;height:36px;flex-shrink:0;}
+  .dashboard-main .insight-copy {flex:1;min-width:0;}
+  .dashboard-main .insight-value {font:700 20px 'SF Mono',monospace;white-space:nowrap;}
+  .dashboard-main .ai-insight-link {padding-top:15px;color:var(--soc-accent,#00cbe7);font-size:11px;display:flex;justify-content:space-between;gap:8px;}
+  .app-layout[data-soc-theme="light"] .dashboard-main .insight-copy strong {color:var(--soc-text);}
+  .app-layout[data-soc-theme="light"] .dashboard-main .insight-copy p {color:var(--soc-muted);}
+  @media(max-width:1250px){.dashboard-main .stats-grid {grid-template-columns:repeat(3,minmax(0,1fr));}}
+  @media(max-width:600px){.dashboard-main .stats-grid {grid-template-columns:repeat(2,minmax(0,1fr));}}
   /* Preserve original compact chart row: donut and legend stay side by side. */
   .dashboard-main .three-col-grid {grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;}
   .dashboard-main .three-col-grid > * {min-width:0;}
-  .dashboard-main .three-col-grid :is(.thin-donut-layout,.severity-donut-layout) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:12px;align-items:center;min-height:180px;flex-wrap:nowrap;}
+  .dashboard-main .three-col-grid :is(.thin-donut-layout,.severity-donut-layout) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:12px;align-items:center;min-height:200px;height:200px;flex-wrap:nowrap;padding:0;}
   .dashboard-main .three-col-grid :is(.thin-donut-container,.severity-donut-container) {width:100%;min-width:0;max-width:180px;margin:auto;}
   .dashboard-main .three-col-grid :is(.donut-legend-right,.severity-donut-legend-right) {min-width:0;gap:10px;}
   .dashboard-main .three-col-grid .legend-item-right {min-width:0;gap:8px;}
   .dashboard-main .three-col-grid .legend-text {min-width:0;}
   .dashboard-main .three-col-grid .legend-type {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}
-  .dashboard-main .three-col-grid .chart-header {gap:8px;}
+  .dashboard-main .three-col-grid .chart-header {gap:8px;min-height:28px;margin-bottom:16px;}
   .dashboard-main .three-col-grid .remediation-legend {gap:8px;flex-shrink:0;}
   .dashboard-main .three-col-grid .remediation-summary {gap:8px;justify-content:space-between;flex-wrap:wrap;}
   @media (max-width: 1200px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } .three-col-grid { grid-template-columns: 1fr; } }

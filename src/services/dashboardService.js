@@ -33,6 +33,12 @@ export function aggregateDashboard(data,range,now=Date.now()){
  const success=r=>state(r)==='succeeded'&&(data.preview||r.verified===true||r.postcondition_verified===true);
  const hi=r=>['high','critical'].includes(String(r.severity).toLowerCase());
  const pct=(a,b)=>b?Math.round(a/b*100):0;
+ const prior=rows=>rows.filter(r=>stamp(r)>=start-span&&stamp(r)<start);
+ // For active-state metrics we compare counts of currently active records created in each period,
+ // not historical snapshots of their status. Endpoint historical snapshots are not yet available.
+ const prevCount=(rows,predicate)=>{const p=prior(rows);return p.length?p.filter(predicate||(()=>true)).length:null};
+ const previousStats={totalLogs:prevCount(data.events),alerts:prevCount(data.alerts,active),highRisk:prevCount(data.alerts,r=>active(r)&&hi(r)),blockedIPs:prevCount(data.responses,success),avgResponseTime:null,activeIncidents:prevCount(data.incidents,active)};
+ const analyzedEvents=Array.isArray(data.aiEvaluations)?within(data.aiEvaluations).length:null;
  const labels=[], activity=[], remediation=[], traffic=[];
  const bins=12;
  for(let i=0;i<bins;i++){
@@ -51,5 +57,5 @@ export function aggregateDashboard(data,range,now=Date.now()){
  const severityDonutData=[['Critical','#ff4444'],['High','#ff8800'],['Medium','#ffcc00'],['Low','#44aa44'],['Informational','#60a5fa']].map(([type,color])=>{const count=inc.filter(r=>String(r.severity).toLowerCase()===type.toLowerCase()).length;return {type,color,count,percentage:pct(count,inc.length)}});
  const ips=new Map();for(const a of al){const ip=a.ip||a.source_ip;if(!ip||ip==='—')continue;const x=ips.get(ip)||{ip,attempts:0,last:a.time||a.created_at};x.attempts++;if(stamp(a)>Date.parse(x.last))x.last=a.time||a.created_at;ips.set(ip,x)}
  const topAttackers=[...ips.values()].sort((a,b)=>b.attempts-a.attempts).slice(0,5).map(x=>({...x,country:data.indicators.find(i=>i.value===x.ip)?.verdict||'Unknown',blocked:false}));
- return {stats:{totalLogs:ev.length,alerts:al.filter(active).length,highRisk:al.filter(r=>active(r)&&hi(r)).length,blockedIPs:rsp.filter(success).length,avgResponseTime:data.devices.filter(r=>state(r)==='online').length,activeIncidents:inc.filter(active).length},activity,labels,remediation,traffic,threatTypes,severityDonutData,totalIncidents:inc.length,recentAlerts:[...al].sort((a,b)=>stamp(b)-stamp(a)).slice(0,5).map(a=>({...a,alert_id:a.id||a.alert_id,source_ip:a.ip||a.source_ip,detected_at:a.time||a.detected_at||a.created_at,risk_score:a.risk??a.risk_score})),topAttackers,funnel:[al.length,al.filter(hi).length,inc.length,inc.filter(r=>state(r)==='resolved').length],anomalies:ano,devices:data.devices,preview:data.preview};
+ return {previousStats,analyzedEvents,stats:{totalLogs:ev.length,alerts:al.filter(active).length,highRisk:al.filter(r=>active(r)&&hi(r)).length,blockedIPs:rsp.filter(success).length,avgResponseTime:data.devices.filter(r=>state(r)==='online').length,activeIncidents:inc.filter(active).length},activity,labels,remediation,traffic,threatTypes,severityDonutData,totalIncidents:inc.length,recentAlerts:[...al].sort((a,b)=>stamp(b)-stamp(a)).slice(0,5).map(a=>({...a,alert_id:a.id||a.alert_id,source_ip:a.ip||a.source_ip,detected_at:a.time||a.detected_at||a.created_at,risk_score:a.risk??a.risk_score})),topAttackers,funnel:[al.length,al.filter(hi).length,inc.length,inc.filter(r=>state(r)==='resolved').length],anomalies:ano,devices:data.devices,preview:data.preview};
 }
