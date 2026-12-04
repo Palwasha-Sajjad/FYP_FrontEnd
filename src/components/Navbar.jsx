@@ -4,6 +4,7 @@ import useAuth from "../useAuth";
 import { ROLE_LABELS, ROLE, DEMO_MODE } from "../auth";
 import { Search, Sun, Moon, X } from "lucide-react";
 import api from "../services/api";
+import {useSocTheme} from "../SocTheme";
 
 const INITIAL_NOTIFICATIONS = [
   {
@@ -50,7 +51,7 @@ export default function Navbar() {
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const [now, setNow] = useState(new Date());
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
-  const [theme, setTheme] = useState(() => { try { return localStorage.getItem("intelsoc-theme") === "light" ? "light" : "dark"; } catch { return "dark"; } });
+  const {theme,toggleTheme}=useSocTheme();
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [online, setOnline] = useState(false);
@@ -74,11 +75,6 @@ export default function Navbar() {
     ["User Management", "/users", "users accounts"],
   ].filter((item) => item[1] === "/dashboard" || [ROLE.ADMIN, ROLE.ANALYST].includes(currentUser?.role));
   const matches = destinations.filter(item => item.join(" ").toLowerCase().includes(search.trim().toLowerCase()));
-  useEffect(() => {
-    const layout = searchRef.current?.closest(".app-layout");
-    if (layout) layout.dataset.socTheme = theme;
-    try { localStorage.setItem("intelsoc-theme", theme); } catch {}
-  }, [theme]);
   useEffect(() => {
     if (searchOpen) inputRef.current?.focus();
   }, [searchOpen]);
@@ -260,7 +256,7 @@ export default function Navbar() {
             )}
           </div>
 
-          <button type="button" className="notification-btn soc-theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={20} strokeWidth={1.5} /> : <Moon size={20} strokeWidth={1.5} />}</button>
+          <button type="button" className="notification-btn soc-theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggleTheme}>{theme === "dark" ? <Sun size={20} strokeWidth={1.5} /> : <Moon size={20} strokeWidth={1.5} />}</button>
           <div className={`live-pill soc-status ${!online && !DEMO_MODE ? "offline" : ""}`} role="status" aria-label={DEMO_MODE ? "Live interface; backend disconnected" : online ? "Backend online" : "Backend offline"} title={DEMO_MODE ? "Live console clock and interface only; backend disconnected" : online ? "Backend health check successful" : "Backend health not confirmed"}>
             <span className="live-dot"></span><span className="live-text">{DEMO_MODE || online ? "LIVE" : "OFFLINE"}</span>
           </div>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import {useSocTheme} from "../SocTheme";
 import Sidebar from "../components/Sidebar";
 import {
   User,
@@ -45,6 +46,7 @@ import {
 } from "lucide-react";
 
 export default function Settings() {
+  const {mode,theme,setMode}=useSocTheme();
   const [activeTab, setActiveTab] = useState("profile");
   const [showPassword, setShowPassword] = useState(false);
   const [settings, setSettings] = useState({
@@ -330,16 +332,16 @@ export default function Settings() {
                   <p>Enable dark theme</p>
                 </div>
                 <label className="toggle-switch">
-                  <input type="checkbox" defaultChecked />
+                  <input type="checkbox" aria-label="Dark Mode" checked={theme==="dark"} onChange={e=>setMode(e.target.checked?"dark":"light")} />
                   <span className="toggle-slider"></span>
                 </label>
               </div>
               <div className="setting-group">
                 <label>Theme</label>
-                <select defaultValue="dark">
-                  <option>Dark Mode</option>
-                  <option>Light Mode</option>
-                  <option>System Default</option>
+                <select aria-label="Theme" value={mode} onChange={e=>setMode(e.target.value)}>
+                  <option value="dark">Dark Mode</option>
+                  <option value="light">Light Mode</option>
+                  <option value="system">System Default</option>
                 </select>
               </div>
               <div className="setting-group">

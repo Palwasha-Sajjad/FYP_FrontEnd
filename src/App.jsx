@@ -17,10 +17,12 @@ import useAuth from "./useAuth";
 import { ROLE } from "./auth";
 import SocWorkspace from "./pages/SocWorkspace";
 import "./soc-theme.css";
+import {SocThemeProvider,useSocTheme} from "./SocTheme";
 
 function AppLayout({ children }) {
+  const {theme}=useSocTheme();
   return (
-    <div className="app-layout">
+    <div className="app-layout" data-soc-theme={theme}>
       <Sidebar />
       <div className="main-content">
         <Navbar />
@@ -46,7 +48,7 @@ function ProtectedRoute({ children, allowedRoles }) {
 
 function App() {
   return (
-    <BrowserRouter>
+    <SocThemeProvider><BrowserRouter>
       <Routes>
         <Route path="/" element={<ClientHome />} />
         <Route path="/legacy-home" element={<Home />} />
@@ -199,7 +201,7 @@ function App() {
         .main-content { flex: 1; min-width: 0; }
         .page-content { padding: 20px; }
       `}</style>
-    </BrowserRouter>
+    </BrowserRouter></SocThemeProvider>
   );
 }
 
