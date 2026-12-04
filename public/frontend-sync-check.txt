@@ -1,0 +1,2 @@
+IntelSOC frontend development branch
+GitHub synchronization check: INTELSOC-FRONTEND-01
