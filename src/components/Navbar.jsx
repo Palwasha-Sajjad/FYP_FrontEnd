@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import useAuth from "../useAuth";
-import { ROLE_LABELS } from "../auth";
+import { ROLE_LABELS, ROLE, DEMO_MODE } from "../auth";
+import { Search, Sun, Moon, X } from "lucide-react";
+import api from "../services/api";
 
 const INITIAL_NOTIFICATIONS = [
   {
@@ -48,6 +50,45 @@ export default function Navbar() {
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const [now, setNow] = useState(new Date());
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem("intelsoc-theme") === "light" ? "light" : "dark"; } catch { return "dark"; } });
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [online, setOnline] = useState(false);
+  const searchRef = useRef(null);
+  const inputRef = useRef(null);
+  const searchButtonRef = useRef(null);
+  const destinations = [
+    ["Dashboard", "/dashboard", "overview activity"],
+    ["Security Events", "/logs", "logs telemetry"],
+    ["Alerts", "/alerts", "detections testing"],
+    ["Threat Intelligence", "/threat-intel", "ioc threat intel"],
+    ["Security Actions", "/actions", "response center"],
+    ["Reports", "/reports", "analytics"],
+    ["Settings", "/settings", "preferences"],
+    ["User Management", "/users", "users accounts"],
+  ].filter((item) => item[1] === "/dashboard" || [ROLE.ADMIN, ROLE.ANALYST].includes(currentUser?.role));
+  const matches = destinations.filter(item => item.join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  useEffect(() => {
+    const layout = searchRef.current?.closest(".app-layout");
+    if (layout) layout.dataset.socTheme = theme;
+    try { localStorage.setItem("intelsoc-theme", theme); } catch {}
+  }, [theme]);
+  useEffect(() => {
+    if (searchOpen) inputRef.current?.focus();
+  }, [searchOpen]);
+  useEffect(() => {
+    if (DEMO_MODE) return;
+    let active = true;
+    const check = async () => {
+      try { const health = await api.health(); if (active) setOnline(["ok", "healthy", "online"].includes(String(health?.status).toLowerCase())); }
+      catch { if (active) setOnline(false); }
+    };
+    check();
+    const timer = setInterval(check, 30000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
+  const closeSearch = () => { setSearchOpen(false); setSearch(""); };
+  const selectResult = (path) => { navigate(path); closeSearch(); };
   const notificationRef = useRef(null);
   const profileRef = useRef(null);
 
@@ -58,6 +99,7 @@ export default function Navbar() {
 
   useEffect(() => {
     const handleClickOutside = (event) => {
+      if (searchRef.current && !searchRef.current.contains(event.target)) { setSearchOpen(false); setSearch(""); }
       if (
         notificationRef.current &&
         !notificationRef.current.contains(event.target)
@@ -149,14 +191,15 @@ export default function Navbar() {
       
       <nav className="navbar">
         <div className="navbar-left">
-          <div className="navbar-title">
-            <div className="soc-title-wrap">
-              <h2>SECURITY OPERATIONS CENTER</h2>
-              <div className="live-pill">
-                <span className="live-dot"></span>
-                <span className="live-text">LIVE</span>
-              </div>
+          <div ref={searchRef} className={`soc-search ${searchOpen ? "open" : ""}`}>
+            <button ref={searchButtonRef} type="button" className="notification-btn" aria-label="Search workspaces" aria-expanded={searchOpen} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><Search size={19} strokeWidth={1.5} /></button>
+            <div className="soc-search-field" inert={!searchOpen}>
+              <input ref={inputRef} value={search} placeholder="Search workspaces..." aria-label="Search workspaces" onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === "Escape") { closeSearch(); searchButtonRef.current?.focus(); } if (e.key === "Enter" && matches.length) selectResult(matches[0][1]); }} />
+              <button type="button" aria-label="Close search" onClick={() => { closeSearch(); searchButtonRef.current?.focus(); }}><X size={16}/></button>
             </div>
+            {searchOpen && <div className="soc-search-results" aria-label="Matching workspaces">
+              {matches.length ? matches.map(([label, path]) => <button type="button" key={path} onClick={() => selectResult(path)}>{label}</button>) : <p>No matching workspaces</p>}
+            </div>}
           </div>
         </div>
 
@@ -211,6 +254,10 @@ export default function Navbar() {
             )}
           </div>
 
+          <button type="button" className="notification-btn soc-theme-toggle" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={20} strokeWidth={1.5} /> : <Moon size={20} strokeWidth={1.5} />}</button>
+          <div className={`live-pill soc-status ${!online && !DEMO_MODE ? "offline" : ""}`} role="status" title={DEMO_MODE ? "Local preview; backend disconnected" : online ? "Backend health check successful" : "Backend health not confirmed"}>
+            <span className="live-dot"></span><span className="live-text">{DEMO_MODE ? "LOCAL" : online ? "LIVE" : "OFFLINE"}</span>
+          </div>
           <div className="profile-container" ref={profileRef}>
             <button
               className="profile-btn"
@@ -585,6 +632,41 @@ export default function Navbar() {
           .date-time-text { font-size: 10px; }
           .notification-dropdown, .profile-dropdown { width: 300px; }
         }
+        .navbar-left { flex: 1; min-width: 0; }
+        .navbar-right { flex-shrink: 0; gap: 12px; }
+        .soc-search { display:flex; align-items:center; position:relative; width:42px; max-width:100%; transition:width .28s ease; }
+        .soc-search.open { width:340px; }
+        .soc-search > button { flex-shrink:0; }
+        .soc-search-field { display:flex; align-items:center; gap:6px; width:0; opacity:0; overflow:hidden; transition:width .28s ease, opacity .2s ease; }
+        .soc-search.open .soc-search-field { width:100%; opacity:1; margin-left:8px; }
+        .soc-search-field input { width:100%; min-width:0; height:40px; border:1px solid hsl(220 14% 18%); border-radius:10px; padding:0 10px; color:#dbe7ff; background:hsl(220 18% 8%); outline:none; }
+        .soc-search-field input:focus { border-color:#00bcd4; }
+        .soc-search-field button { background:none; border:0; color:inherit; cursor:pointer; display:grid; place-items:center; }
+        .soc-search-results { position:absolute; top:calc(100% + 10px); left:0; width: min(340px, 75vw); max-height:340px; overflow:auto; background:hsl(220 18% 8%); border:1px solid hsl(220 14% 18%); border-radius:12px; padding:6px; box-shadow:0 12px 30px #0005; }
+        .soc-search-results button { display:block; width:100%; text-align:left; background:transparent; color:inherit; padding:10px; border:0; border-radius:6px; cursor:pointer; }
+        .soc-search-results button:hover,.soc-search-results button:focus-visible { background:rgba(0,209,255,.12); }
+        .soc-search-results p { padding:10px; }
+        .soc-status { padding:5px 8px; gap:5px; white-space:nowrap; }
+        .soc-status .live-dot { width:6px; height:6px; }
+        .soc-status .live-text { font-size:9px; letter-spacing:.5px; }
+        .soc-status.offline { border-color:#8290a0; }
+        .soc-status.offline .live-dot { background:#8290a0; animation:none; box-shadow:none; }
+        .soc-status.offline .live-text { color:#8290a0; }
+        .app-layout[data-soc-theme="light"] { background:#eef4f8; color:#203546; color-scheme:light; }
+        .app-layout[data-soc-theme="light"] .navbar,
+        .app-layout[data-soc-theme="light"] .sidebar { background:linear-gradient(145deg,#fff,#e8f1f6); color:#203546; border-color:#c6dce5; box-shadow:0 3px 14px #25475d14; }
+        .app-layout[data-soc-theme="light"] :is(.notification-btn,.profile-btn,.datetime-widget,.notification-dropdown,.profile-dropdown,.soc-search-results,.soc-search-field input) { background:#f8fbfd; color:#203546; border-color:#c6dce5; box-shadow:none; }
+        .app-layout[data-soc-theme="light"] :is(.profile-name,.preview-name,.dropdown-header h4,.dropdown-item,.notification-message,.notification-time,.nav-item) { color:#304b5f; }
+        .app-layout[data-soc-theme="light"] :is(.date-time-text,.profile-role,.mark-all,.dropdown-footer a,.profile-avatar,.nav-item.active) { color:#007b94; }
+        .app-layout[data-soc-theme="light"] .logo-text { background:#203546; background-clip:text; }
+        .app-layout[data-soc-theme="light"] .bg-grid { background-image:linear-gradient(rgba(0,125,155,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(0,125,155,.07) 1px,transparent 1px); }
+        .app-layout[data-soc-theme="light"] :is(.page-content,.dashboard-container,.dashboard-main) { background:transparent; color:#203546; }
+        .app-layout[data-soc-theme="light"] :is(.stat-card,.chart-card,.severity-card,.remediation-card,.chart-tooltip) { background:linear-gradient(145deg,#fff,#f2f7fa); border-color:#c6dce5; box-shadow:0 3px 14px #25475d12; color:#203546; }
+        .app-layout[data-soc-theme="light"] :is(.dashboard-header h1,.stat-value,.legend-type,.tooltip-value) { color:#203546 !important; }
+        .app-layout[data-soc-theme="light"] :is(.stat-label,.chart-header h3,.dashboard-subtitle,.chart-x-labels,.chart-y-axis) { color:#506779; }
+        @media(max-width:900px) { .navbar-right { gap:7px; } .soc-search.open { width:220px; } }
+        @media(max-width:650px) { .navbar { padding:0 8px; gap:6px; } .navbar-right { gap:4px; } .navbar .notification-btn { width:32px; height:34px; } .datetime-widget { padding:4px 6px; max-width:115px; } .date-time-text { font-size:9px; } .soc-search.open .soc-search-field { position:absolute; top:44px; left:0; width:210px; background:inherit; } .soc-search.open .soc-search-results { top:91px; } .soc-status .live-text { display:none; } }
+        @media(prefers-reduced-motion:reduce) { .soc-search,.soc-search-field { transition:none; } .soc-status .live-dot { animation:none; } }
       `}</style>
     </>
   );
